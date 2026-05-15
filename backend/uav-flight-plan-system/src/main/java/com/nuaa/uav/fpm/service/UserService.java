@@ -77,13 +77,16 @@ public class UserService {
             throw new RuntimeException("账号已被禁用");
         }
 
+        // 获取用户角色
+        String role = getUserRole(user.getUserId());
+
         // 生成Token
         String token = jwtUtil.generateToken(user.getUserId(), user.getUsername());
         
         // 将Token保存到Redis
         tokenService.saveToken(user.getUserId(), token);
 
-        return new LoginResponse(token, user.getUsername(), user.getUserId());
+        return new LoginResponse(token, user.getUsername(), user.getUserId(), role);
     }
 
     /**
@@ -94,9 +97,24 @@ public class UserService {
     }
 
     /**
+     * 根据用户名获取用户信息
+     */
+    public User getUserByUsername(String username) {
+        return userMapper.findByUsername(username);
+    }
+
+    /**
      * 用户登出
      */
     public void logout(Long userId) {
         tokenService.deleteToken(userId);
+    }
+    
+    /**
+     * 获取用户角色
+     */
+    private String getUserRole(Long userId) {
+        String role = userMapper.findRoleCodeByUserId(userId);
+        return role != null ? role : "OPERATOR"; // 默认角色
     }
 }

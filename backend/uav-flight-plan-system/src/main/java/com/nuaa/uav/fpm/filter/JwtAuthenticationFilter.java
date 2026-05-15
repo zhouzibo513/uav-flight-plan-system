@@ -33,6 +33,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response, 
                                     FilterChain filterChain) throws ServletException, IOException {
         
+        // 登录和注册接口不需要Token验证
+        String uri = request.getRequestURI();
+        if (uri.startsWith("/api/auth/")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+        
         // 从请求头中获取Token
         String authHeader = request.getHeader("Authorization");
         
@@ -49,7 +56,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     // 验证Redis中的Token是否匹配（防止Token被盗用）
                     if (!tokenService.isTokenValid(userId, token)) {
                         logger.warn("Token不在Redis中，可能已过期或被注销");
-                        filterChain.doFilter(request, response);
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"code\":401,\"message\":\"Token已失效，请重新登录\"}");
                         return;
                     }
                                 
@@ -60,11 +69,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                 
                     // 设置到Security上下文
                     SecurityContextHolder.getContext().setAuthentication(authentication);
+                } else {
+                    // Token无效，返回401
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"code\":401,\"message\":\"Token无效或已过期\"}");
+                    return;
                 }
             } catch (Exception e) {
-                // Token无效，不设置认证信息
+                // Token无效，返回401
                 logger.error("JWT认证失败: " + e.getMessage());
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":401,\"message\":\"认证失败\"}");
+                return;
             }
+        } else {
+            // 没有Token，返回401
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"code\":401,\"message\":\"未提供认证信息\"}");
+            return;
         }
         
         // 继续过滤链

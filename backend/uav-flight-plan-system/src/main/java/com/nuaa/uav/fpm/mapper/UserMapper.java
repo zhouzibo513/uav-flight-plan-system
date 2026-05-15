@@ -24,4 +24,9 @@ public interface UserMapper {
      * 根据ID查询用户
      */
     User findById(@Param("userId") Long userId);
+    
+    /**
+     * 根据用户ID查询角色代码
+     */
+    String findRoleCodeByUserId(@Param("userId") Long userId);
 }
