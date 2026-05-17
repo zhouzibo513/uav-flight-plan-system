@@ -335,86 +335,57 @@ async function checkAuthRoute() {
 }
 
 function handleLogin() {
-  loginFormRef.value.validate((valid) => {
+  loginFormRef.value.validate(async (valid) => {
     if (!valid) return
 
     loginLoading.value = true
 
-    setTimeout(async () => {
-      try {
-        const user = userDatabase.find((item) => item.username === loginForm.username)
+    try {
+      const resp = await fetch('http://localhost:8080/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: loginForm.username, password: loginForm.password })
+      })
 
-        if (!user) {
-          ElMessage.error('账号不存在')
-          return
-        }
-
-        if (user.status === 'frozen') {
-          ElMessage.error('该账号已被冻结，请联系管理员')
-          return
-        }
-
-        if (user.status === 'disabled') {
-          ElMessage.error('该账号已被禁用，请联系管理员')
-          return
-        }
-
-        if (user.status === 'deleted') {
-          ElMessage.error('该账号已被删除，无法登录')
-          return
-        }
-
-        if (user.password !== loginForm.password) {
-          ElMessage.error('账号或密码错误')
-          return
-        }
-
-        const role = roleConfig[user.role]
-
-        if (!role) {
-          ElMessage.error('当前账号角色异常，无法进入系统')
-          return
-        }
-
-        currentUser.username = user.username
-        currentUser.name = user.name
-        currentUser.role = user.role
-        currentUser.roleName = role.roleName
-
-        const token = `mock-token-${user.role}-${Date.now()}`
-
-        localStorage.setItem('uav_token', token)
-        localStorage.setItem('uav_role', user.role)
-        localStorage.setItem(
-          'uav_user',
-          JSON.stringify({
-            username: user.username,
-            name: user.name,
-            role: user.role,
-            roleName: role.roleName
-          })
-        )
-
-        sessionStorage.setItem('uav_session_login', '1')
-
-        if (rememberMe.value) {
-          localStorage.setItem('uav_remember_username', user.username)
-        } else {
-          localStorage.removeItem('uav_remember_username')
-        }
-
-        isLogin.value = true
-        authChecked.value = true
-
-        await router.replace(role.route)
-
-        ElMessage.success(`登录成功，已进入${role.pageTitle}`)
-      } catch {
-        ElMessage.error('网络异常，请重新登录')
-      } finally {
-        loginLoading.value = false
+      if (!resp.ok) {
+        ElMessage.error('登录请求失败')
+        return
       }
-    }, 600)
+
+      const json = await resp.json()
+      if (json.code !== 200) {
+        ElMessage.error(json.message || '登录失败')
+        return
+      }
+
+      const data = json.data || {}
+      const token = data.token
+      const roleRaw = data.role || ''
+      const role = roleRaw.toLowerCase()
+
+      localStorage.setItem('uav_token', token)
+      localStorage.setItem('uav_role', role)
+      localStorage.setItem('uav_user', JSON.stringify({ username: data.username, userId: data.userId, role }))
+      sessionStorage.setItem('uav_session_login', '1')
+
+      if (rememberMe.value) {
+        localStorage.setItem('uav_remember_username', data.username || loginForm.username)
+      } else {
+        localStorage.removeItem('uav_remember_username')
+      }
+
+      isLogin.value = true
+      authChecked.value = true
+
+      const target = getRoleRoute(role)
+      await router.replace(target)
+      ElMessage.success('登录成功')
+    } catch (e) {
+      console.error(e)
+      ElMessage.error('网络异常，请重试')
+    } finally {
+      loginLoading.value = false
+    }
   })
 }
 

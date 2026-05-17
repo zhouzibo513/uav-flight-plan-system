@@ -64,7 +64,7 @@ public class UserService {
         // 查询用户
         User user = userMapper.findByUsername(request.getUsername());
         if (user == null) {
-            throw new RuntimeException("用户名或密码错误");
+            throw new RuntimeException("用户名错误");
         }
 
         // 验证密码

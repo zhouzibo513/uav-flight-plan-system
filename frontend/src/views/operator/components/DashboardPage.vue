@@ -7,7 +7,7 @@
           <div class="title-badge">OPERATOR WORKBENCH</div>
           <h1>操作人员工作台</h1>
           <p>
-            以个人中心同款视觉语言统一工作台风格，聚焦计划管理、空域校验、审批进度和无人机绑定状态。
+            聚焦计划管理、空域校验、审批进度和无人机绑定状态。
           </p>
           <div class="hero-actions">
             <el-button type="primary" size="large" class="btn-create-plan" @click="$emit('create-plan')">

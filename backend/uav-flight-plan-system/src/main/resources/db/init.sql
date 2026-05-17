@@ -22,6 +22,7 @@ CREATE TABLE `user` (
                         `real_name` varchar(32) NOT NULL COMMENT '姓名',
                         `phone` varchar(16) DEFAULT NULL COMMENT '手机号',
                         `email` varchar(64) DEFAULT NULL COMMENT '邮箱',
+                        `avatar` varchar(256) DEFAULT NULL COMMENT '头像URL',
                         `status` tinyint(1) DEFAULT '1' COMMENT '1-正常 0-冻结',
                         `create_time` datetime NOT NULL COMMENT '创建时间',
                         `update_time` datetime DEFAULT NULL COMMENT '最后修改时间',
