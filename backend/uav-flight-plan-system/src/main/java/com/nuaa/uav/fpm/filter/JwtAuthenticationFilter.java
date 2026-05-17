@@ -1,0 +1,98 @@
+package com.nuaa.uav.fpm.filter;
+
+import com.nuaa.uav.fpm.service.TokenService;
+import com.nuaa.uav.fpm.util.JwtUtil;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.ArrayList;
+
+/**
+ * JWT认证过滤器
+ */
+@Component
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Autowired
+    private TokenService tokenService;
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, 
+                                    HttpServletResponse response, 
+                                    FilterChain filterChain) throws ServletException, IOException {
+        
+        // 登录和注册接口不需要Token验证
+        String uri = request.getRequestURI();
+        if (uri.startsWith("/api/auth/")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+        
+        // 从请求头中获取Token
+        String authHeader = request.getHeader("Authorization");
+        
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            
+            try {
+                // 验证Token
+                if (jwtUtil.validateToken(token)) {
+                    // 从 Token中获取用户信息
+                    Long userId = jwtUtil.getUserIdFromToken(token);
+                    String username = jwtUtil.getUsernameFromToken(token);
+                                
+                    // 验证Redis中的Token是否匹配（防止Token被盗用）
+                    if (!tokenService.isTokenValid(userId, token)) {
+                        logger.warn("Token不在Redis中，可能已过期或被注销");
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"code\":401,\"message\":\"Token已失效，请重新登录\"}");
+                        return;
+                    }
+                                
+                    // 创建认证对象
+                    UsernamePasswordAuthenticationToken authentication = 
+                        new UsernamePasswordAuthenticationToken(username, null, new ArrayList<>());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                                
+                    // 设置到Security上下文
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                } else {
+                    // Token无效，返回401
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"code\":401,\"message\":\"Token无效或已过期\"}");
+                    return;
+                }
+            } catch (Exception e) {
+                // Token无效，返回401
+                logger.error("JWT认证失败: " + e.getMessage());
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":401,\"message\":\"认证失败\"}");
+                return;
+            }
+        } else {
+            // 没有Token，返回401
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"code\":401,\"message\":\"未提供认证信息\"}");
+            return;
+        }
+        
+        // 继续过滤链
+        filterChain.doFilter(request, response);
+    }
+}

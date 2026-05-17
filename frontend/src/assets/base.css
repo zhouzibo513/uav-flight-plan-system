@@ -1,0 +1,53 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+body {
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    Arial,
+    sans-serif;
+  background: #edf7ff;
+  color: #102033;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+button {
+  font-size: 14px;
+}
+
+input::placeholder {
+  color: #8aa1b5;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+.role-placeholder {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef6ff;
+}
+
+.role-placeholder h1 {
+  margin: 0;
+  font-size: 52px;
+  color: #06233f;
+}

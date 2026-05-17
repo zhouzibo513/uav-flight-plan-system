@@ -1,0 +1,75 @@
+/* 全局通用样式 - 适用于所有角色页面 */
+
+/* 顶部导航栏右侧区域布局 */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+/* 用户信息区域 */
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.username {
+  font-size: 14px;
+  color: #334155;
+}
+
+/* 消息通知图标 */
+.notification-icon {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: all 0.3s ease;
+}
+
+.notification-icon:hover {
+  transform: scale(1.15);
+}
+
+.notification-icon:hover .el-icon {
+  animation: ring 0.5s ease-in-out infinite;
+}
+
+/* 铃铛摇晃动画 */
+@keyframes ring {
+  0% { transform: rotate(0); }
+  25% { transform: rotate(15deg); }
+  50% { transform: rotate(-15deg); }
+  75% { transform: rotate(5deg); }
+  100% { transform: rotate(0); }
+}
+
+/* 红点脉冲动画 */
+.notification-icon :deep(.el-badge__content.is-dot) {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+/* 通知内容面板 */
+.notification-content h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.msg-item {
+  padding: 8px 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13px;
+  color: #475569;
+}
+
+.msg-item:last-child {
+  border-bottom: none;
+}
