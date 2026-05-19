@@ -2,6 +2,8 @@ package com.nuaa.uav.fpm.controller.dashboard;
 
 import com.nuaa.uav.fpm.common.Result;
 import com.nuaa.uav.fpm.dto.dashboard.AdminDashboard;
+import com.nuaa.uav.fpm.vo.dashboard.AdminDashboardVO;
+import com.nuaa.uav.fpm.converter.DashboardConverter;
 import com.nuaa.uav.fpm.mapper.UserMapper;
 import com.nuaa.uav.fpm.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,7 +27,7 @@ public class AdminDashboardController {
 
     @Operation(summary = "获取管理员仪表盘统计")
     @GetMapping("/stats")
-    public Result<AdminDashboard> stats(Authentication authentication) {
+    public Result<AdminDashboardVO> stats(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return Result.error(401, "未认证");
         }
@@ -40,6 +42,13 @@ public class AdminDashboardController {
         }
 
         Object obj = dashboardService.getStats(user.getUserId(), actualRole);
-        return Result.ok((AdminDashboard) obj);
+        if (obj instanceof AdminDashboard) {
+            AdminDashboard dto = (AdminDashboard) obj;
+            return Result.ok(DashboardConverter.toAdminVO(dto));
+        } else if (obj == null) {
+            return Result.ok(new AdminDashboardVO());
+        } else {
+            return Result.error(500, "服务器返回类型不匹配");
+        }
     }
 }

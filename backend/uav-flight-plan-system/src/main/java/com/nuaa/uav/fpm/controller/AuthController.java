@@ -33,7 +33,7 @@ public class AuthController {
     @Autowired
     private UserMapper userMapper;
 
-    @Operation(summary = "用户注册", description = "注册新用户账号")
+    @Operation(summary = "用户注册", description = "注册新用户账号，角色为OPERATOR，APPROVER，MONITOR，ADMIN")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "注册成功", 
                     content = @Content(mediaType = "application/json", 

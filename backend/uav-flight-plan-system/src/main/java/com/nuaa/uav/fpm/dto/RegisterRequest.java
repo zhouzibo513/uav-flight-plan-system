@@ -27,4 +27,7 @@ public class RegisterRequest {
     
     @Schema(description = "手机号", example = "13800138000")
     private String phone;
+
+    @Schema(description = "角色编码，可选，不传默认 OPERATOR", example = "OPERATOR")
+    private String role;
 }

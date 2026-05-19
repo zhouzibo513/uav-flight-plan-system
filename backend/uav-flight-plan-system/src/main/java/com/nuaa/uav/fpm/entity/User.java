@@ -18,6 +18,9 @@ public class User {
     
     @Schema(description = "密码（BCrypt加密）", hidden = true)
     private String password;    // 密码（BCrypt加密）
+
+    @Schema(description = "角色编码", example = "OPERATOR")
+    private String roleCode;    // role_code
     
     @Schema(description = "真实姓名", example = "张三")
     private String realName;    // real_name 姓名

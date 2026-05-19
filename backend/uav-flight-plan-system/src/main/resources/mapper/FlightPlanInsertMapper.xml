@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.FlightPlanInsertMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="plan.planId">
+        INSERT INTO flight_plan (
+            plan_no, plan_name, task_type, flight_area, flight_height,
+            start_time, end_time, uav_id, task_remark, pilot_id,
+            status, create_time, update_time, version
+        ) VALUES (
+            #{plan.planNo}, #{plan.planName}, #{plan.taskType},
+            <choose>
+                <when test="flightAreaWkt != null and flightAreaWkt != ''">ST_GeomFromText(#{flightAreaWkt})</when>
+                <otherwise>NULL</otherwise>
+            </choose>,
+            #{plan.flightHeight},
+            #{plan.startTime}, #{plan.endTime}, #{plan.uavId}, #{plan.taskRemark}, #{plan.pilotId},
+            #{plan.status}, #{plan.createTime}, #{plan.updateTime}, #{plan.version}
+        )
+    </insert>
+
+</mapper>

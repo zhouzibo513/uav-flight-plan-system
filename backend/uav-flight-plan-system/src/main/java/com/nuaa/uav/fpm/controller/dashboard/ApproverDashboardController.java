@@ -2,6 +2,8 @@ package com.nuaa.uav.fpm.controller.dashboard;
 
 import com.nuaa.uav.fpm.common.Result;
 import com.nuaa.uav.fpm.dto.dashboard.ApproverDashboard;
+import com.nuaa.uav.fpm.vo.dashboard.ApproverDashboardVO;
+import com.nuaa.uav.fpm.converter.DashboardConverter;
 import com.nuaa.uav.fpm.mapper.UserMapper;
 import com.nuaa.uav.fpm.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,7 +27,7 @@ public class ApproverDashboardController {
 
     @Operation(summary = "获取审批人员仪表盘统计")
     @GetMapping("/stats")
-    public Result<ApproverDashboard> stats(Authentication authentication) {
+    public Result<ApproverDashboardVO> stats(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return Result.error(401, "未认证");
         }
@@ -40,6 +42,13 @@ public class ApproverDashboardController {
         }
 
         Object obj = dashboardService.getStats(user.getUserId(), actualRole);
-        return Result.ok((ApproverDashboard) obj);
+        if (obj instanceof ApproverDashboard) {
+            ApproverDashboard dto = (ApproverDashboard) obj;
+            return Result.ok(DashboardConverter.toApproverVO(dto));
+        } else if (obj == null) {
+            return Result.ok(new ApproverDashboardVO());
+        } else {
+            return Result.error(500, "服务器返回类型不匹配");
+        }
     }
 }

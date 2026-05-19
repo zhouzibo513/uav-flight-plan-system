@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.FlightPlanMapper">
+
+    <select id="findRecentByUserId" resultType="com.nuaa.uav.fpm.dto.dashboard.OperatorDashboard$RecentPlan">
+        SELECT fp.plan_no AS planNumber,
+               CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS taskType,
+               '' AS flightArea,
+               DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS planTime,
+               CASE fp.status WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' ELSE '草稿' END AS status
+        FROM flight_plan fp
+        JOIN pilot p ON p.pilot_id = fp.pilot_id
+        WHERE p.user_id = #{userId}
+        ORDER BY fp.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countMyPlansByPilotId" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan
+        WHERE pilot_id = #{pilotId}
+    </select>
+
+    <select id="findMyPlansByPilotId" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            fp.status AS statusCode
+        FROM flight_plan fp
+        WHERE fp.pilot_id = #{pilotId}
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+</mapper>

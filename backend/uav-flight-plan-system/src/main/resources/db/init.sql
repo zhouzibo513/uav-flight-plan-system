@@ -19,6 +19,7 @@ CREATE TABLE `user` (
                         `user_id` bigint NOT NULL AUTO_INCREMENT COMMENT '用户唯一标识',
                         `username` varchar(32) NOT NULL COMMENT '登录账号',
                         `password` varchar(64) NOT NULL COMMENT 'BCrypt',
+                        `role_code` varchar(32) NOT NULL DEFAULT 'OPERATOR' COMMENT '角色编码',
                         `real_name` varchar(32) NOT NULL COMMENT '姓名',
                         `phone` varchar(16) DEFAULT NULL COMMENT '手机号',
                         `email` varchar(64) DEFAULT NULL COMMENT '邮箱',
@@ -101,10 +102,16 @@ CREATE TABLE `pilot` (
                          `pilot_name` varchar(32) NOT NULL COMMENT '姓名',
                          `license_no` varchar(32) NOT NULL COMMENT '执照编号',
                          `phone` varchar(16) DEFAULT NULL COMMENT '电话',
+                         `total_plan_count` int NOT NULL DEFAULT 0 COMMENT '累计计划数',
+                         `pending_count` int NOT NULL DEFAULT 0 COMMENT '待审批数',
+                         `approved_count` int NOT NULL DEFAULT 0 COMMENT '已通过数',
+                         `airspace_check_count` int NOT NULL DEFAULT 0 COMMENT '空域校验数',
+                         
                          PRIMARY KEY (`pilot_id`),
                          UNIQUE KEY `uk_license_no` (`license_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='驾驶员表';
-
+ALTER TABLE pilot
+ADD COLUMN user_id BIGINT NULL COMMENT '关联系统用户ID' AFTER phone;
 -- =============================================
 -- 8. 飞行计划主表 flight_plan
 -- =============================================
@@ -118,8 +125,8 @@ CREATE TABLE `flight_plan` (
                                `start_time` datetime NOT NULL COMMENT '开始时间',
                                `end_time` datetime NOT NULL COMMENT '结束时间',
                                `uav_id` bigint NOT NULL COMMENT '无人机ID',
+                               `task_remark` varchar(1024) DEFAULT NULL COMMENT '任务备注',
                                `pilot_id` bigint NOT NULL COMMENT '驾驶员ID',
-                               `submitter_id` bigint NOT NULL COMMENT '提交人ID',
                                `status` tinyint(1) DEFAULT '0' COMMENT '0-草稿 1-待审批 2-通过 3-驳回 4-补充 5-同步 6-监控中 7-完成',
                                `airspace_check_result` tinyint(1) DEFAULT NULL COMMENT '0-通过 1-驳回 2-待审核',
                                `airspace_reject_reason` varchar(128) DEFAULT NULL COMMENT '驳回原因',
@@ -128,7 +135,7 @@ CREATE TABLE `flight_plan` (
                                `version` int DEFAULT '0' COMMENT '乐观锁',
                                PRIMARY KEY (`plan_id`),
                                UNIQUE KEY `uk_plan_no` (`plan_no`),
-                               KEY `idx_submitter_status` (`submitter_id`,`status`),
+                               KEY `idx_pilot_create` (`pilot_id`,`create_time`,`plan_id`),
                                KEY `idx_time_range` (`start_time`,`end_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='飞行计划主表';
 

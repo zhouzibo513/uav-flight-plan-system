@@ -210,20 +210,20 @@ WHERE NOT EXISTS (
 
 -- 插入测试用户 (密码统一为: 123456, 使用BCrypt加密)
 -- BCrypt加密后的密码: $2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH
-INSERT INTO `user` (`username`, `password`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
-SELECT 'operator', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '操作人员', '13800000001', 'operator@uav.com', 1, NOW(), NOW() FROM DUAL
+INSERT INTO `user` (`username`, `password`, `role_code`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
+SELECT 'operator', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', 'OPERATOR', '操作人员', '13800000001', 'operator@uav.com', 1, NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `user` WHERE `username` = 'operator');
 
-INSERT INTO `user` (`username`, `password`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
-SELECT 'approver', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '审批人员', '13800000002', 'approver@uav.com', 1, NOW(), NOW() FROM DUAL
+INSERT INTO `user` (`username`, `password`, `role_code`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
+SELECT 'approver', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', 'APPROVER', '审批人员', '13800000002', 'approver@uav.com', 1, NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `user` WHERE `username` = 'approver');
 
-INSERT INTO `user` (`username`, `password`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
-SELECT 'monitor', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '监控人员', '13800000003', 'monitor@uav.com', 1, NOW(), NOW() FROM DUAL
+INSERT INTO `user` (`username`, `password`, `role_code`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
+SELECT 'monitor', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', 'MONITOR', '监控人员', '13800000003', 'monitor@uav.com', 1, NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `user` WHERE `username` = 'monitor');
 
-INSERT INTO `user` (`username`, `password`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
-SELECT 'admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '系统管理员', '13800000004', 'admin@uav.com', 1, NOW(), NOW() FROM DUAL
+INSERT INTO `user` (`username`, `password`, `role_code`, `real_name`, `phone`, `email`, `status`, `create_time`, `update_time`)
+SELECT 'admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', 'ADMIN', '系统管理员', '13800000004', 'admin@uav.com', 1, NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `user` WHERE `username` = 'admin');
 
 -- 分配用户角色

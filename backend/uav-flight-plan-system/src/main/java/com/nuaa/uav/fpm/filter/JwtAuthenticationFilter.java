@@ -13,6 +13,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.lang.NonNull;
+import com.nuaa.uav.fpm.security.AuthenticatedUser;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -56,6 +57,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     // 从 Token中获取用户信息
                     Long userId = jwtUtil.getUserIdFromToken(token);
                     String username = jwtUtil.getUsernameFromToken(token);
+                    String role = jwtUtil.getRoleFromToken(token);
                                 
                     // 验证Redis中的Token是否匹配（防止Token被盗用）
                     if (!tokenService.isTokenValid(userId, token)) {
@@ -66,9 +68,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         return;
                     }
                                 
-                    // 创建认证对象
+                    // 创建认证对象，principal 包含 userId、username 和 role，方便控制器直接取出
+                    AuthenticatedUser principal = new AuthenticatedUser(userId, username, role);
                     UsernamePasswordAuthenticationToken authentication = 
-                        new UsernamePasswordAuthenticationToken(username, null, new ArrayList<>());
+                        new UsernamePasswordAuthenticationToken(principal, null, new ArrayList<>());
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                                 
                     // 设置到Security上下文
