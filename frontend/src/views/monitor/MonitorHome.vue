@@ -19,13 +19,17 @@
           <el-icon><Odometer /></el-icon>
           <span>工作台</span>
         </el-menu-item>
-        <el-menu-item index="monitoring">
+        <el-menu-item index="realtime">
           <el-icon><VideoCamera /></el-icon>
           <span>实时监控</span>
         </el-menu-item>
         <el-menu-item index="alerts">
           <el-icon><BellFilled /></el-icon>
           <span>告警记录</span>
+        </el-menu-item>
+        <el-menu-item index="history">
+          <el-icon><Clock /></el-icon>
+          <span>监控记录</span>
         </el-menu-item>
         <el-menu-item index="profile">
           <el-icon><User /></el-icon>
@@ -53,15 +57,13 @@
         <div class="header-right">
           <el-popover placement="bottom" width="300" trigger="click">
             <template #reference>
-              <el-badge value="3" class="notification-icon">
+              <el-badge is-dot class="notification-icon">
                 <el-icon :size="20" style="cursor: pointer"><Bell /></el-icon>
               </el-badge>
             </template>
             <div class="notification-content">
-              <h4>告警通知</h4>
-              <div class="msg-item">无人机 UAV-001 偏离航线</div>
-              <div class="msg-item">空域 B-02 临时管制</div>
-              <div class="msg-item">电池电量低于 20%</div>
+              <h4>消息通知</h4>
+              <el-empty description="暂无新消息" :image-size="60" />
             </div>
           </el-popover>
           <el-dropdown @command="handleDropdownCommand">
@@ -80,92 +82,211 @@
       </el-header>
 
       <el-main class="app-main">
-        <!-- 仪表盘 -->
-        <div v-if="activeMenu === 'dashboard'" class="content-box">
-          <el-row :gutter="20">
-            <el-col :span="6" v-for="item in stats" :key="item.title">
-              <el-card shadow="hover" class="stat-card">
-                <div class="stat-content">
-                  <div class="stat-icon" :style="{ background: item.color }">
-                    <el-icon :size="24"><component :is="item.icon" /></el-icon>
-                  </div>
-                  <div class="stat-info">
-                    <p class="stat-title">{{ item.title }}</p>
-                    <h3 class="stat-value">{{ item.value }}</h3>
-                  </div>
-                </div>
-              </el-card>
-            </el-col>
-          </el-row>
+        <!-- 工作台 -->
+        <MonitorDashboard
+          v-show="activeMenu === 'dashboard'"
+          :stats="dashboardStats"
+          :active-tasks="activeTasks"
+          :recent-alerts="recentAlerts"
+          :today-summary="todaySummary"
+          @view-all-alerts="activeMenu = 'alerts'"
+          @enter-monitor="activeMenu = 'realtime'"
+          @select-task="handleSelectTask"
+        />
 
-          <el-card class="mt-20">
-            <template #header>
-              <div class="card-header">
-                <span>实时飞行状态</span>
-                <el-tag type="success">在线</el-tag>
-              </div>
-            </template>
-            <el-table :data="monitorData" stripe style="width: 100%">
-              <el-table-column prop="code" label="计划编号" width="180" />
-              <el-table-column prop="drone" label="无人机编号" width="140" />
-              <el-table-column prop="area" label="当前位置" />
-              <el-table-column prop="height" label="高度(m)" width="100" />
-              <el-table-column prop="speed" label="速度(m/s)" width="100" />
-              <el-table-column label="状态" width="100">
-                <template #default="scope">
-                  <el-tag type="success">正常</el-tag>
-                </template>
-              </el-table-column>
-            </el-table>
-          </el-card>
-        </div>
+        <!-- 实时监控 -->
+        <RealTimeMonitor
+          v-show="activeMenu === 'realtime'"
+          ref="realTimeMonitorRef"
+          v-model:selected-task-id="selectedTaskId"
+          @alert-triggered="handleAlertTriggered"
+        />
 
-        <!-- 其他页面占位 -->
-        <el-card v-else class="content-box">
-          <el-empty :description="`这里是 ${currentTitle} 页面`" />
-        </el-card>
+        <!-- 告警记录 -->
+        <AlertRecordCenter
+          v-show="activeMenu === 'alerts'"
+          ref="alertRecordRef"
+          @alert-count-update="updateAlertCount"
+        />
+
+        <!-- 监控记录 -->
+        <MonitorHistory
+          v-show="activeMenu === 'history'"
+        />
+
+        <!-- 个人中心 -->
+        <MonitorProfile
+          v-show="activeMenu === 'profile'"
+          :profile="profile"
+          @update-profile="handleUpdateProfile"
+        />
       </el-main>
     </el-container>
   </el-container>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   Odometer, VideoCamera, BellFilled, User, SwitchButton, 
-  Promotion, Bell, Location, TrendCharts 
+  Promotion, Bell, WarningFilled, Clock
 } from '@element-plus/icons-vue'
 
+import MonitorDashboard from './components/MonitorDashboard.vue'
+import RealTimeMonitor from './components/RealTimeMonitor.vue'
+import AlertRecordCenter from './components/AlertRecordCenter.vue'
+import MonitorHistory from './components/MonitorHistory.vue'
+import MonitorProfile from './components/MonitorProfile.vue'
+
 const router = useRouter()
+const realTimeMonitorRef = ref(null)
+const alertRecordRef = ref(null)
+
 const activeMenu = ref('dashboard')
+const selectedTaskId = ref(null)
 
 const menuTitles = {
   dashboard: '工作台',
-  monitoring: '实时监控',
+  realtime: '实时监控',
   alerts: '告警记录',
+  history: '监控记录',
   profile: '个人中心'
 }
 
-const currentTitle = computed(() => menuTitles[activeMenu.value])
+const currentTitle = computed(() => menuTitles[activeMenu.value] || '工作台')
 
-const stats = [
-  { title: '执行中任务', value: 6, icon: Location, color: '#3b82f6' },
-  { title: '今日告警', value: 2, icon: BellFilled, color: '#ef4444' },
-  { title: '在线无人机', value: 15, icon: VideoCamera, color: '#10b981' },
-  { title: '累计监控时长', value: '128h', icon: TrendCharts, color: '#f59e0b' }
-]
+// 统计数据
+const dashboardStats = ref([
+  { title: '执行中任务', value: 6, icon: 'VideoCamera', color: '#3b82f6', desc: '当前正在执行的任务数' },
+  { title: '今日告警', value: 3, icon: 'BellFilled', color: '#ef4444', desc: '今日产生的告警总数' },
+  { title: '在线无人机', value: 8, icon: 'Promotion', color: '#10b981', desc: '当前在线的无人机' },
+  { title: '累计监控时长', value: '156h', icon: 'Clock', color: '#f59e0b', desc: '本月累计监控时长' }
+])
 
-const monitorData = [
-  { code: 'FP20240001', drone: 'UAV-001', area: '南京市江宁区 (118.7, 32.0)', height: 120, speed: 5.2 },
-  { code: 'FP20240002', drone: 'UAV-003', area: '无锡市滨湖区 (120.2, 31.5)', height: 80, speed: 3.8 },
-]
+// 今日统计摘要
+const todaySummary = ref({
+  completedTasks: 12,
+  totalFlightTime: '8.5h',
+  avgFlightHeight: '125m',
+  alertRate: '2.3%'
+})
 
+// 活跃任务列表
+const activeTasks = ref([
+  { 
+    planId: 1, 
+    planNo: 'FP202405001', 
+    planName: '电力巡检-江宁线', 
+    uavCode: 'UAV-001', 
+    uavModel: 'M350 RTK',
+    pilot: '张飞手',
+    startTime: '2024-05-19 09:00:00',
+    flightHeight: 120,
+    status: 'executing',
+    progress: 65,
+    currentLocation: '南京市江宁区'
+  },
+  { 
+    planId: 2, 
+    planNo: 'FP202405002', 
+    planName: '航拍测绘-滨湖区', 
+    uavCode: 'UAV-003', 
+    uavModel: 'Mavic 3E',
+    pilot: '李小明',
+    startTime: '2024-05-19 10:30:00',
+    flightHeight: 80,
+    status: 'executing',
+    progress: 40,
+    currentLocation: '无锡市滨湖区'
+  },
+  { 
+    planId: 3, 
+    planNo: 'FP202405003', 
+    planName: '物流配送-园区线', 
+    uavCode: 'UAV-005', 
+    uavModel: 'FlyCart 30',
+    pilot: '王大力',
+    startTime: '2024-05-19 11:00:00',
+    flightHeight: 50,
+    status: 'executing',
+    progress: 25,
+    currentLocation: '苏州市工业园区'
+  }
+])
+
+// 最近告警
+const recentAlerts = ref([
+  { id: 1, title: '无人机UAV-001电量低于20%', type: 'low_battery', time: '2024-05-19 14:32:00', isRead: false, planId: 1, uavCode: 'UAV-001' },
+  { id: 2, title: '无人机UAV-003信号弱，可能影响监控', type: 'signal_weak', time: '2024-05-19 14:15:00', isRead: false, planId: 2, uavCode: 'UAV-003' },
+  { id: 3, title: '无人机UAV-005超出规划区域', type: 'out_of_area', time: '2024-05-19 13:50:00', isRead: true, planId: 3, uavCode: 'UAV-005' }
+])
+
+// 未读告警数量
+const unreadAlertCount = computed(() => {
+  return recentAlerts.value.filter(a => !a.isRead).length
+})
+
+// 个人资料
+const profile = reactive({
+  username: 'monitor',
+  realName: '无人机监控人员',
+  phone: '13812345678',
+  email: 'monitor@uav.com',
+  department: '飞行监控部',
+  role: '监控人员',
+  avatar: ''
+})
+
+// 获取告警类型样式
+const getAlertTypeClass = (type) => {
+  const types = {
+    low_battery: 'alert-battery',
+    signal_weak: 'alert-signal',
+    out_of_area: 'alert-area',
+    abnormal: 'alert-abnormal'
+  }
+  return types[type] || 'alert-default'
+}
+
+// 处理菜单选择
 const handleMenuSelect = (index) => {
   activeMenu.value = index
 }
 
+// 处理选择任务
+const handleSelectTask = (task) => {
+  selectedTaskId.value = task.planId
+  activeMenu.value = 'realtime'
+}
+
+// 处理告警触发
+const handleAlertTriggered = (alert) => {
+  recentAlerts.value.unshift({
+    id: Date.now(),
+    title: alert.title,
+    type: alert.type,
+    time: new Date().toLocaleString(),
+    isRead: false,
+    planId: alert.planId,
+    uavCode: alert.uavCode
+  })
+  if (recentAlerts.value.length > 20) {
+    recentAlerts.value = recentAlerts.value.slice(0, 20)
+  }
+  ElMessage.warning(alert.title)
+}
+
+// 更新告警数量
+const updateAlertCount = () => {}
+
+// 前往告警页面
+const goToAlerts = () => {
+  activeMenu.value = 'alerts'
+}
+
+// 处理下拉命令
 const handleDropdownCommand = (command) => {
   if (command === 'profile') {
     activeMenu.value = 'profile'
@@ -174,6 +295,13 @@ const handleDropdownCommand = (command) => {
   }
 }
 
+// 更新个人资料
+const handleUpdateProfile = (data) => {
+  Object.assign(profile, data)
+  ElMessage.success('个人资料更新成功')
+}
+
+// 退出登录
 const handleLogout = () => {
   ElMessageBox.confirm('确定要退出登录吗？', '提示', {
     confirmButtonText: '确定',
@@ -186,120 +314,11 @@ const handleLogout = () => {
     router.push('/login')
   })
 }
+
+onMounted(() => {})
 </script>
 
 <style>
-/* 不使用 scoped，让全局样式生效 */
-.app-container {
-  height: 100vh;
-}
-
-.app-aside {
-  background-color: #ffffff;
-  border-right: 1px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-}
-
-.logo-area {
-  height: 64px;
-  display: flex;
-  align-items: center;
-  padding: 0 20px;
-  border-bottom: 1px solid #f1f5f9;
-  gap: 12px;
-}
-
-.logo-text h3 {
-  margin: 0;
-  font-size: 14px;
-  color: #0f172a;
-}
-
-.logo-text p {
-  margin: 2px 0 0;
-  font-size: 10px;
-  color: #94a3b8;
-}
-
-.side-menu {
-  border-right: none;
-  flex: 1;
-  padding: 10px 0;
-}
-
-.logout-area {
-  padding: 16px;
-  border-top: 1px solid #f1f5f9;
-}
-
-.logout-btn {
-  width: 100%;
-}
-
-.main-container {
-  background-color: #f8fafc;
-}
-
-.app-header {
-  background-color: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 24px;
-}
-
-.app-main {
-  padding: 24px;
-}
-
-.content-box {
-  min-height: 100%;
-}
-
-.stat-card {
-  margin-bottom: 20px;
-}
-
-.stat-content {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  color: white;
-}
-
-.stat-info {
-  flex: 1;
-}
-
-.stat-title {
-  margin: 0;
-  font-size: 13px;
-  color: #64748b;
-}
-
-.stat-value {
-  margin: 4px 0 0;
-  font-size: 24px;
-  color: #0f172a;
-}
-
-.mt-20 {
-  margin-top: 20px;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+/* 所有公共样式已移至 dashboard-components.css */
+/* 此文件仅保留特定角色的自定义样式（如果有） */
 </style>

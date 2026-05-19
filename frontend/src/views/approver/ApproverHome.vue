@@ -17,7 +17,7 @@
       >
         <el-menu-item index="dashboard">
           <el-icon><odometer /></el-icon>
-          <span>首页</span>
+          <span>工作台</span>
         </el-menu-item>
         <el-menu-item index="pending">
           <el-icon><document-checked /></el-icon>
@@ -180,7 +180,7 @@ const router = useRouter()
 const activeMenu = ref('dashboard')
 
 const menuTitles = {
-  dashboard: '首页',
+  dashboard: '工作台',
   pending: '待审批计划',
   risk: '风险研判',
   history: '审批记录',
