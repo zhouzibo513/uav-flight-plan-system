@@ -3,6 +3,7 @@
     <div class="home-inner">
       <h1>首页</h1>
       <el-button type="danger" @click="handleLogout">登出</el-button>
+      <notification-test />
     </div>
   </div>
 </template>
@@ -11,6 +12,10 @@
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { logout } from '@/api/auth'
+import NotificationTest from './NotificationTest.vue'
+
+// register as component in script setup
+const components = { NotificationTest }
 
 const router = useRouter()
 

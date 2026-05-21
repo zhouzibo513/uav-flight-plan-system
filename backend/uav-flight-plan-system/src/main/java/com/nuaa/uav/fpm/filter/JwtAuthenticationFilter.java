@@ -47,9 +47,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         
         // 从请求头中获取Token
         String authHeader = request.getHeader("Authorization");
-        
+
+        String token = null;
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
+            token = authHeader.substring(7);
+        } else {
+            // EventSource 无法设置自定义头，允许从查询参数中获取 token（例如 /stream?token=...）
+            String paramToken = request.getParameter("token");
+            if (paramToken != null && !paramToken.isBlank()) {
+                token = paramToken;
+            }
+        }
+        
+        if (token != null) {
             
             try {
                 // 验证Token
