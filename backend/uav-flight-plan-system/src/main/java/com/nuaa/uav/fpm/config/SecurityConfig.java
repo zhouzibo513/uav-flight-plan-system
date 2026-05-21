@@ -46,6 +46,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // 允许访问认证接口
                 .requestMatchers("/api/auth/**").permitAll()
+                // 允许访问头像接口（用于测试）
+                .requestMatchers("/api/avatar/**").permitAll()
                 // 允许访问Swagger文档
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 // 其他请求需要认证

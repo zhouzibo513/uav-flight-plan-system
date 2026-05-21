@@ -6,9 +6,11 @@
         <id property="userId" column="user_id"/>
         <result property="username" column="username"/>
         <result property="password" column="password"/>
+        <result property="roleCode" column="role_code"/>
         <result property="realName" column="real_name"/>
         <result property="phone" column="phone"/>
         <result property="email" column="email"/>
+        <result property="avatar" column="avatar"/>
         <result property="status" column="status"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
@@ -23,16 +25,23 @@
     </select>
 
     <insert id="insert" parameterType="com.nuaa.uav.fpm.entity.User" useGeneratedKeys="true" keyProperty="userId">
-        INSERT INTO user (username, password, real_name, email, phone, status, create_time, update_time)
-        VALUES (#{username}, #{password}, #{realName}, #{email}, #{phone}, #{status}, #{createTime}, #{updateTime})
+        INSERT INTO user (username, password, role_code, real_name, email, phone, status, create_time, update_time)
+        VALUES (#{username}, #{password}, #{roleCode}, #{realName}, #{email}, #{phone}, #{status}, #{createTime}, #{updateTime})
     </insert>
 
     <select id="findRoleCodeByUserId" resultType="java.lang.String">
-        SELECT r.role_code 
-        FROM user_role ur 
-        JOIN role r ON ur.role_id = r.role_id 
-        WHERE ur.user_id = #{userId}
+        SELECT role_code
+        FROM user
+        WHERE user_id = #{userId}
         LIMIT 1
     </select>
+
+    <update id="updateAvatar">
+        UPDATE user SET avatar = #{avatar}, update_time = NOW() WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateRoleCode" parameterType="map">
+        UPDATE user SET role_code = #{roleCode}, update_time = NOW() WHERE user_id = #{userId}
+    </update>
 
 </mapper>

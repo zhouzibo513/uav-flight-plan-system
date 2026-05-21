@@ -18,6 +18,9 @@ public class User {
     
     @Schema(description = "密码（BCrypt加密）", hidden = true)
     private String password;    // 密码（BCrypt加密）
+
+    @Schema(description = "角色编码", example = "OPERATOR")
+    private String roleCode;    // role_code
     
     @Schema(description = "真实姓名", example = "张三")
     private String realName;    // real_name 姓名
@@ -27,6 +30,9 @@ public class User {
     
     @Schema(description = "邮箱", example = "admin@example.com")
     private String email;       // 邮箱
+    
+    @Schema(description = "头像URL", example = "https://uav-nuaa-2026.oss-cn-shanghai.aliyuncs.com/avatar.jpg")
+    private String avatar;      // 头像URL
     
     @Schema(description = "状态：1-正常 0-冻结", example = "1")
     private Integer status;     // 1-正常 0-冻结

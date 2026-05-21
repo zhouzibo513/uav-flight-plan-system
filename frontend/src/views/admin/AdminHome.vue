@@ -1,7 +1,7 @@
 <template>
   <el-container class="app-container">
     <!-- 侧边栏 -->
-    <el-aside width="240px" class="app-aside">
+    <el-aside width="260px" class="app-aside">
       <div class="logo-area">
         <el-icon :size="32" color="#3b82f6"><Promotion /></el-icon>
         <div class="logo-text">
@@ -31,7 +31,7 @@
           <el-icon><Document /></el-icon>
           <span>操作日志</span>
         </el-menu-item>
-        <el-menu-item index="settings">
+        <el-menu-item index="config">
           <el-icon><Setting /></el-icon>
           <span>系统设置</span>
         </el-menu-item>
@@ -61,15 +61,13 @@
         <div class="header-right">
           <el-popover placement="bottom" width="300" trigger="click">
             <template #reference>
-              <el-badge value="5" class="notification-icon">
-                <el-icon :size="20" style="cursor: pointer"><Bell /></el-icon>
+              <el-badge is-dot class="notification-icon">
+                <el-icon :size="20" style="cursor: pointer"><bell /></el-icon>
               </el-badge>
             </template>
             <div class="notification-content">
-              <h4>系统通知</h4>
-              <div class="msg-item">新用户注册申请待审核</div>
-              <div class="msg-item">系统备份已完成</div>
-              <div class="msg-item">服务器负载预警</div>
+              <h4>消息通知</h4>
+              <el-empty description="暂无新消息" :image-size="60" />
             </div>
           </el-popover>
           <el-dropdown @command="handleDropdownCommand">
@@ -88,83 +86,147 @@
       </el-header>
 
       <el-main class="app-main">
-        <!-- 仪表盘 -->
-        <div v-if="activeMenu === 'dashboard'" class="content-box">
-          <el-row :gutter="20">
-            <el-col :span="6" v-for="item in stats" :key="item.title">
-              <el-card shadow="hover" class="stat-card">
-                <div class="stat-content">
-                  <div class="stat-icon" :style="{ background: item.color }">
-                    <el-icon :size="24"><component :is="item.icon" /></el-icon>
-                  </div>
-                  <div class="stat-info">
-                    <p class="stat-title">{{ item.title }}</p>
-                    <h3 class="stat-value">{{ item.value }}</h3>
-                  </div>
-                </div>
-              </el-card>
-            </el-col>
-          </el-row>
+        <!-- 系统概览 -->
+        <AdminDashboard
+          v-show="activeMenu === 'dashboard'"
+          :stats="dashboardStats"
+          :system-status="systemStatus"
+          :recent-operations="recentOperations"
+          @view-all-logs="activeMenu = 'logs'"
+        />
 
-          <el-card class="mt-20">
-            <template #header>
-              <div class="card-header">
-                <span>系统运行状态</span>
-                <el-tag type="success">正常</el-tag>
-              </div>
-            </template>
-            <el-descriptions :column="2" border>
-              <el-descriptions-item label="服务器状态">运行中</el-descriptions-item>
-              <el-descriptions-item label="数据库连接">已连接</el-descriptions-item>
-              <el-descriptions-item label="Redis缓存">正常</el-descriptions-item>
-              <el-descriptions-item label="当前版本">v1.0.0</el-descriptions-item>
-            </el-descriptions>
-          </el-card>
-        </div>
+        <!-- 用户管理 -->
+        <UserManagement
+          v-show="activeMenu === 'users'"
+          ref="userManagementRef"
+        />
 
-        <!-- 其他页面占位 -->
-        <el-card v-else class="content-box">
-          <el-empty :description="`这里是 ${currentTitle} 页面`" />
-        </el-card>
+        <!-- 角色权限 -->
+        <RoleManagement
+          v-show="activeMenu === 'roles'"
+          ref="roleManagementRef"
+        />
+
+        <!-- 操作日志 -->
+        <OperationLog
+          v-show="activeMenu === 'logs'"
+          ref="operationLogRef"
+        />
+
+        <!-- 系统设置 -->
+        <SystemConfig
+          v-show="activeMenu === 'config'"
+          ref="systemConfigRef"
+          @config-updated="handleConfigUpdated"
+        />
+
+        <!-- 个人中心 -->
+        <AdminProfile
+          v-show="activeMenu === 'profile'"
+          :profile="profile"
+          @update-profile="handleUpdateProfile"
+        />
       </el-main>
     </el-container>
   </el-container>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   Odometer, UserFilled, Lock, Document, Setting, SwitchButton, 
-  Promotion, Bell, TrendCharts, Monitor, User
+  Promotion, Bell, TrendCharts, Monitor, User, Warning, CircleCheck
 } from '@element-plus/icons-vue'
+
+import AdminDashboard from './components/AdminDashboard.vue'
+import UserManagement from './components/UserManagement.vue'
+import RoleManagement from './components/RoleManagement.vue'
+import OperationLog from './components/OperationLog.vue'
+import SystemConfig from './components/SystemConfig.vue'
+import AdminProfile from './components/AdminProfile.vue'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
+const userManagementRef = ref(null)
+const roleManagementRef = ref(null)
+const operationLogRef = ref(null)
+const systemConfigRef = ref(null)
 
 const menuTitles = {
   dashboard: '系统概览',
   users: '用户管理',
   roles: '角色权限',
   logs: '操作日志',
-  settings: '系统设置',
+  config: '系统设置',
   profile: '个人中心'
 }
 
-const currentTitle = computed(() => menuTitles[activeMenu.value])
+const currentTitle = computed(() => menuTitles[activeMenu.value] || '系统概览')
 
-const stats = [
-  { title: '总用户数', value: 42, icon: UserFilled, color: '#3b82f6' },
-  { title: '今日活跃', value: 18, icon: Monitor, color: '#10b981' },
-  { title: '系统告警', value: 1, icon: Bell, color: '#ef4444' },
-  { title: '累计计划', value: 1256, icon: TrendCharts, color: '#f59e0b' }
-]
+// 统计数据
+const dashboardStats = ref([
+  { title: '总用户数', value: 42, icon: 'UserFilled', color: '#3b82f6', desc: '系统注册用户总数' },
+  { title: '今日活跃', value: 18, icon: 'Monitor', color: '#10b981', desc: '今日访问用户数' },
+  { title: '系统告警', value: 1, icon: 'Bell', color: '#ef4444', desc: '未处理的系统告警' },
+  { title: '累计计划', value: 1256, icon: 'TrendCharts', color: '#f59e0b', desc: '历史飞行计划总数' }
+])
 
+// 系统状态
+const systemStatus = ref({
+  serverStatus: '运行中',
+  dbStatus: '已连接',
+  redisStatus: '正常',
+  appVersion: 'v1.0.0',
+  lastBackup: '2024-05-19 02:00:00',
+  uptime: '15天 6小时'
+})
+
+// 最近操作记录
+const recentOperations = ref([
+  { id: 1, user: 'admin', action: '新增用户 operator', time: '2024-05-19 10:30:00', ip: '192.168.1.1' },
+  { id: 2, user: 'admin', action: '修改系统配置', time: '2024-05-19 09:15:00', ip: '192.168.1.1' },
+  { id: 3, user: 'operator', action: '提交飞行计划', time: '2024-05-19 08:45:00', ip: '192.168.1.5' }
+])
+
+// 未读通知数量
+const unreadNoticeCount = ref(2)
+
+// 最近通知
+const recentNotices = ref([
+  { id: 1, title: '新用户注册申请待审核', type: 'user', icon: 'UserFilled', time: '2024-05-19 10:00:00', isRead: false },
+  { id: 2, title: '系统备份已完成', type: 'success', icon: 'CircleCheck', time: '2024-05-19 02:05:00', isRead: false },
+  { id: 3, title: '服务器负载预警', type: 'warning', icon: 'Warning', time: '2024-05-18 15:30:00', isRead: true }
+])
+
+// 个人资料
+const profile = reactive({
+  username: 'admin',
+  realName: '系统管理员',
+  phone: '13812345678',
+  email: 'admin@uav.com',
+  department: '系统管理部',
+  role: '管理员',
+  avatar: ''
+})
+
+// 获取通知图标样式
+const getNoticeIconClass = (type) => {
+  const types = {
+    user: 'notice-user',
+    success: 'notice-success',
+    warning: 'notice-warning'
+  }
+  return types[type] || 'notice-default'
+}
+
+// 处理菜单选择
 const handleMenuSelect = (index) => {
   activeMenu.value = index
 }
 
+// 处理下拉命令
 const handleDropdownCommand = (command) => {
   if (command === 'profile') {
     activeMenu.value = 'profile'
@@ -173,6 +235,23 @@ const handleDropdownCommand = (command) => {
   }
 }
 
+// 前往通知页面
+const goToNotices = () => {
+  ElMessage.info('通知功能开发中')
+}
+
+// 配置更新
+const handleConfigUpdated = () => {
+  ElMessage.success('系统配置已更新')
+}
+
+// 更新个人资料
+const handleUpdateProfile = (data) => {
+  Object.assign(profile, data)
+  ElMessage.success('个人资料更新成功')
+}
+
+// 退出登录
 const handleLogout = () => {
   ElMessageBox.confirm('确定要退出登录吗？', '提示', {
     confirmButtonText: '确定',
@@ -185,120 +264,22 @@ const handleLogout = () => {
     router.push('/login')
   })
 }
+
+// 监听 AdminDashboard 发出的菜单切换事件
+onMounted(() => {
+  window.addEventListener('admin-menu-change', (event) => {
+    if (event.detail && event.detail.index) {
+      activeMenu.value = event.detail.index
+    }
+  })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('admin-menu-change', () => {})
+})
 </script>
 
 <style>
-/* 不使用 scoped，让全局样式生效 */
-.app-container {
-  height: 100vh;
-}
-
-.app-aside {
-  background-color: #ffffff;
-  border-right: 1px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-}
-
-.logo-area {
-  height: 64px;
-  display: flex;
-  align-items: center;
-  padding: 0 20px;
-  border-bottom: 1px solid #f1f5f9;
-  gap: 12px;
-}
-
-.logo-text h3 {
-  margin: 0;
-  font-size: 14px;
-  color: #0f172a;
-}
-
-.logo-text p {
-  margin: 2px 0 0;
-  font-size: 10px;
-  color: #94a3b8;
-}
-
-.side-menu {
-  border-right: none;
-  flex: 1;
-  padding: 10px 0;
-}
-
-.logout-area {
-  padding: 16px;
-  border-top: 1px solid #f1f5f9;
-}
-
-.logout-btn {
-  width: 100%;
-}
-
-.main-container {
-  background-color: #f8fafc;
-}
-
-.app-header {
-  background-color: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 24px;
-}
-
-.app-main {
-  padding: 24px;
-}
-
-.content-box {
-  min-height: 100%;
-}
-
-.stat-card {
-  margin-bottom: 20px;
-}
-
-.stat-content {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  color: white;
-}
-
-.stat-info {
-  flex: 1;
-}
-
-.stat-title {
-  margin: 0;
-  font-size: 13px;
-  color: #64748b;
-}
-
-.stat-value {
-  margin: 4px 0 0;
-  font-size: 24px;
-  color: #0f172a;
-}
-
-.mt-20 {
-  margin-top: 20px;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+/* 所有公共样式已移至 dashboard-components.css */
+/* 此文件仅保留特定角色的自定义样式（如果有） */
 </style>
