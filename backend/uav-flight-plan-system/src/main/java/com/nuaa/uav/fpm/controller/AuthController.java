@@ -1,11 +1,14 @@
 package com.nuaa.uav.fpm.controller;
 
 import com.nuaa.uav.fpm.common.Result;
+import com.nuaa.uav.fpm.annotation.OperationLogRecord;
+import com.nuaa.uav.fpm.dto.ChangePasswordRequest;
 import com.nuaa.uav.fpm.dto.LoginRequest;
 import com.nuaa.uav.fpm.dto.LoginResponse;
 import com.nuaa.uav.fpm.dto.RegisterRequest;
 import com.nuaa.uav.fpm.entity.User;
 import com.nuaa.uav.fpm.mapper.UserMapper;
+import com.nuaa.uav.fpm.security.AuthenticatedUser;
 import com.nuaa.uav.fpm.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -42,6 +45,7 @@ public class AuthController {
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = "{\"code\":500,\"message\":\"用户名已存在\",\"data\":null}")))
     })
+    @OperationLogRecord(operation = "USER_REGISTER")
     @PostMapping("/register")
     public Result<Void> register(
             @Parameter(description = "注册信息", required = true)
@@ -63,16 +67,13 @@ public class AuthController {
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = "{\"code\":500,\"message\":\"用户名或密码错误\",\"data\":null}")))
     })
+    @OperationLogRecord(operation = "USER_LOGIN")
     @PostMapping("/login")
     public Result<LoginResponse> login(
             @Parameter(description = "登录信息", required = true)
             @Valid @RequestBody LoginRequest request) {
-        try {
-            LoginResponse response = userService.login(request);
-            return Result.ok(response);
-        } catch (Exception e) {
-            return Result.error(e.getMessage());
-        }
+        LoginResponse response = userService.login(request);
+        return Result.ok(response);
     }
 
     @Operation(summary = "用户登出", description = "注销当前Token，使Token失效")
@@ -84,22 +85,51 @@ public class AuthController {
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = "{\"code\":500,\"message\":\"登出失败\",\"data\":null}")))
     })
+    @OperationLogRecord(operation = "USER_LOGOUT")
     @PostMapping("/logout")
     public Result<Void> logout(
             @Parameter(description = "当前认证信息")
             Authentication authentication) {
-        try {
-            if (authentication != null && authentication.isAuthenticated()) {
+        if (authentication != null && authentication.isAuthenticated()) {
+                        Long userId = resolveCurrentUserId(authentication);
+                        User user = userId != null ? userMapper.findById(userId) : null;
+            if (user != null) {
+                userService.logout(user.getUserId());
+                return Result.ok();
+            }
+        }
+        return Result.error("未登录");
+    }
+
+        @Operation(summary = "修改密码", description = "登录用户修改自己的登录密码")
+        @OperationLogRecord(operation = "USER_CHANGE_PASSWORD", logArgs = true)
+        @PostMapping("/change-password")
+        public Result<Void> changePassword(
+                        @Parameter(description = "当前认证信息")
+                        Authentication authentication,
+                        @Valid @RequestBody ChangePasswordRequest request) {
+                if (authentication != null && authentication.isAuthenticated()) {
+                        Long userId = resolveCurrentUserId(authentication);
+                        if (userId != null) {
+                                try {
+                                        userService.changePassword(userId, request);
+                                        return Result.ok();
+                                } catch (Exception e) {
+                                        return Result.error(e.getMessage());
+                                }
+                        }
+                }
+                return Result.error("未登录");
+        }
+
+        private Long resolveCurrentUserId(Authentication authentication) {
+                Object principal = authentication.getPrincipal();
+                if (principal instanceof AuthenticatedUser authenticatedUser) {
+                        return authenticatedUser.getUserId();
+                }
+
                 String username = authentication.getName();
                 User user = userMapper.findByUsername(username);
-                if (user != null) {
-                    userService.logout(user.getUserId());
-                    return Result.ok();
-                }
-            }
-            return Result.error("未登录");
-        } catch (Exception e) {
-            return Result.error(e.getMessage());
+                return user != null ? user.getUserId() : null;
         }
-    }
 }

@@ -36,7 +36,20 @@ public interface UserMapper {
     int updateAvatar(@Param("userId") Long userId, @Param("avatar") String avatar);
 
     /**
+     * 修改个人资料
+     */
+    int updateProfile(@Param("userId") Long userId,
+                      @Param("realName") String realName,
+                      @Param("phone") String phone,
+                      @Param("email") String email);
+
+    /**
      * 更新用户 role_code 字段
      */
     int updateRoleCode(@Param("userId") Long userId, @Param("roleCode") String roleCode);
+
+    /**
+     * 修改用户密码
+     */
+    int updatePassword(@Param("userId") Long userId, @Param("password") String password);
 }

@@ -8,7 +8,7 @@
         INSERT INTO flight_plan (
             plan_no, plan_name, task_type, flight_area, flight_height,
             start_time, end_time, uav_id, task_remark, pilot_id,
-            status, create_time, update_time, version
+            status, airspace_check_result, airspace_reject_reason, create_time, update_time, version
         ) VALUES (
             #{plan.planNo}, #{plan.planName}, #{plan.taskType},
             <choose>
@@ -17,7 +17,7 @@
             </choose>,
             #{plan.flightHeight},
             #{plan.startTime}, #{plan.endTime}, #{plan.uavId}, #{plan.taskRemark}, #{plan.pilotId},
-            #{plan.status}, #{plan.createTime}, #{plan.updateTime}, #{plan.version}
+            #{plan.status}, #{plan.airspaceCheckResult}, #{plan.airspaceRejectReason}, #{plan.createTime}, #{plan.updateTime}, #{plan.version}
         )
     </insert>
 

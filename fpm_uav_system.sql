@@ -99,7 +99,21 @@ CREATE TABLE `pilot` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='驾驶员表';
 
 -- =============================================
--- 8. 飞行计划主表 flight_plan
+-- 8. 无人机-驾驶员关联表 uavpilot
+-- =============================================
+CREATE TABLE `uavpilot` (
+                           `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+                           `uav_id` bigint NOT NULL COMMENT '无人机ID',
+                           `pilot_id` bigint NOT NULL COMMENT '驾驶员ID',
+                           `create_time` datetime NOT NULL COMMENT '创建时间',
+                           PRIMARY KEY (`id`),
+                           UNIQUE KEY `uk_uav_pilot` (`uav_id`, `pilot_id`),
+                           KEY `idx_uav_id` (`uav_id`),
+                           KEY `idx_pilot_id` (`pilot_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='无人机与驾驶员关联表';
+
+-- =============================================
+-- 9. 飞行计划主表 flight_plan
 -- =============================================
 CREATE TABLE `flight_plan` (
                                `plan_id` bigint NOT NULL AUTO_INCREMENT COMMENT '计划内部ID',

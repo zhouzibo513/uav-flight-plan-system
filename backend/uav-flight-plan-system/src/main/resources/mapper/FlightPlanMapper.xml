@@ -23,6 +23,13 @@
         WHERE pilot_id = #{pilotId}
     </select>
 
+    <select id="countMyDraftPlansByPilotId" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan
+        WHERE pilot_id = #{pilotId}
+          AND status = 0
+    </select>
+
     <select id="findMyPlansByPilotId" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
         SELECT
             fp.plan_id AS planId,
@@ -35,9 +42,67 @@
             CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
             fp.status AS statusCode
         FROM flight_plan fp
-        WHERE fp.pilot_id = #{pilotId}
+        WHERE fp.pilot_id = #{pilotId} AND fp.status != 0
         ORDER BY fp.create_time DESC, fp.plan_id DESC
         LIMIT #{offset}, #{pageSize}
     </select>
+
+    <select id="findMyDraftPlansByPilotId" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            fp.status AS statusCode
+        FROM flight_plan fp
+        WHERE fp.pilot_id = #{pilotId}
+          AND fp.status = 0
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findMyPlanDetailByPlanId" resultType="com.nuaa.uav.fpm.vo.plan.FlightPlanDetailVO">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS planNo,
+            fp.plan_name AS planName,
+            fp.task_type AS taskType,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS taskTypeName,
+            COALESCE(ST_AsText(fp.flight_area), '') AS flightArea,
+            fp.flight_height AS flightHeight,
+            fp.start_time AS startTime,
+            fp.end_time AS endTime,
+            fp.uav_id AS uavId,
+            fp.pilot_id AS pilotId,
+            fp.task_remark AS taskRemark,
+            fp.status AS status,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS statusName,
+            fp.airspace_check_result AS airspaceCheckResult,
+            fp.airspace_reject_reason AS airspaceRejectReason,
+            fp.create_time AS createTime,
+            fp.update_time AS updateTime,
+            fp.version AS version
+        FROM flight_plan fp
+        WHERE fp.plan_id = #{planId}
+          AND fp.pilot_id = #{pilotId}
+    </select>
+
+    <delete id="deleteMyPlanByPlanId">
+        DELETE fp
+        FROM flight_plan fp
+        WHERE fp.plan_id = #{planId}
+          AND fp.pilot_id = #{pilotId}
+    </delete>
+
+    <update id="updateMyPlanStatusByPlanId">
+        UPDATE flight_plan fp
+        SET fp.status = 0, fp.update_time = NOW()
+        WHERE fp.plan_id = #{planId}
+          AND fp.pilot_id = #{pilotId}
+    </update>
 
 </mapper>

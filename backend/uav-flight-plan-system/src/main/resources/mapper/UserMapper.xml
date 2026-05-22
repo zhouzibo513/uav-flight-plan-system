@@ -40,8 +40,23 @@
         UPDATE user SET avatar = #{avatar}, update_time = NOW() WHERE user_id = #{userId}
     </update>
 
+    <update id="updateProfile">
+        UPDATE user
+        <set>
+            <if test="realName != null">real_name = #{realName},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            update_time = NOW()
+        </set>
+        WHERE user_id = #{userId}
+    </update>
+
     <update id="updateRoleCode" parameterType="map">
         UPDATE user SET role_code = #{roleCode}, update_time = NOW() WHERE user_id = #{userId}
+    </update>
+
+    <update id="updatePassword">
+        UPDATE user SET password = #{password}, update_time = NOW() WHERE user_id = #{userId}
     </update>
 
 </mapper>

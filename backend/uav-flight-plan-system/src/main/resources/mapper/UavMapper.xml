@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.UavMapper">
+
+    <insert id="insert" parameterType="com.nuaa.uav.fpm.entity.Uav" useGeneratedKeys="true" keyProperty="uavId">
+        INSERT INTO uav (
+            uav_code,
+            model,
+            status,
+            last_inspect_date,
+            create_time
+        ) VALUES (
+            #{uavCode},
+            #{model},
+            COALESCE(#{status}, 1),
+            #{lastInspectDate},
+            COALESCE(#{createTime}, NOW())
+        )
+    </insert>
+
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM uav
+        WHERE uav_id = #{uavId}
+    </delete>
+
+    <select id="findById" resultType="com.nuaa.uav.fpm.entity.Uav">
+        SELECT uav_id, uav_code, model, status, last_inspect_date, create_time
+        FROM uav
+        WHERE uav_id = #{uavId}
+        LIMIT 1
+    </select>
+
+    <select id="findByCode" resultType="com.nuaa.uav.fpm.entity.Uav">
+        SELECT uav_id, uav_code, model, status, last_inspect_date, create_time
+        FROM uav
+        WHERE uav_code = #{uavCode}
+        LIMIT 1
+    </select>
+
+    <select id="findAll" resultType="com.nuaa.uav.fpm.entity.Uav">
+        SELECT uav_id, uav_code, model, status, last_inspect_date, create_time
+        FROM uav
+        ORDER BY uav_id DESC
+    </select>
+
+</mapper>

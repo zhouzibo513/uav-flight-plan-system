@@ -2,6 +2,8 @@ package com.nuaa.uav.fpm.service;
 
 import com.nuaa.uav.fpm.dto.LoginRequest;
 import com.nuaa.uav.fpm.dto.LoginResponse;
+import com.nuaa.uav.fpm.dto.ChangePasswordRequest;
+import com.nuaa.uav.fpm.dto.UpdateProfileRequest;
 import com.nuaa.uav.fpm.dto.RegisterRequest;
 import com.nuaa.uav.fpm.entity.User;
 import com.nuaa.uav.fpm.entity.Pilot;
@@ -10,6 +12,7 @@ import com.nuaa.uav.fpm.mapper.RoleMapper;
 import com.nuaa.uav.fpm.mapper.PilotMapper;
 import com.nuaa.uav.fpm.mapper.UserRoleMapper;
 import com.nuaa.uav.fpm.entity.Role;
+import com.nuaa.uav.fpm.dto.notification.NotificationSendRequest;
 import com.nuaa.uav.fpm.util.RedissonLock;
 import com.nuaa.uav.fpm.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +52,9 @@ public class UserService {
 
     @Autowired
     private RedissonLock redissonLock;
+
+    @Autowired
+    private NotificationService notificationService;
 
     /**
      * 用户注册
@@ -173,6 +179,82 @@ public class UserService {
     public void logout(Long userId) {
         tokenService.deleteToken(userId);
     }
+
+    /**
+     * 修改当前登录用户密码
+     */
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        if (userId == null) {
+            throw new RuntimeException("未登录");
+        }
+        if (request == null) {
+            throw new RuntimeException("请求不能为空");
+        }
+        if (request.getOldPassword() == null || request.getNewPassword() == null || request.getConfirmPassword() == null) {
+            throw new RuntimeException("密码不能为空");
+        }
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new RuntimeException("两次输入的新密码不一致");
+        }
+        if (request.getOldPassword().equals(request.getNewPassword())) {
+            throw new RuntimeException("新密码不能与旧密码相同");
+        }
+
+        User user = userMapper.findById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new RuntimeException("旧密码错误");
+        }
+
+        String encodedNewPassword = passwordEncoder.encode(request.getNewPassword());
+        int rows = userMapper.updatePassword(userId, encodedNewPassword);
+        if (rows <= 0) {
+            throw new RuntimeException("修改密码失败");
+        }
+
+        // 修改密码后使旧 token 失效，要求重新登录
+        tokenService.deleteToken(userId);
+    }
+
+    /**
+     * 修改个人资料（不包含账号、密码、角色和头像）
+     */
+    @Transactional
+    public void updateProfile(Long userId, UpdateProfileRequest request) {
+        if (userId == null) {
+            throw new RuntimeException("未登录");
+        }
+        if (request == null) {
+            throw new RuntimeException("请求不能为空");
+        }
+
+        User user = userMapper.findById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+
+        String realName = normalizeText(request.getRealName());
+        String phone = normalizeText(request.getPhone());
+        String email = normalizeText(request.getEmail());
+
+        if (realName == null && phone == null && email == null) {
+            throw new RuntimeException("请至少提供一个要修改的资料字段");
+        }
+
+        int rows = userMapper.updateProfile(userId, realName, phone, email);
+        if (rows <= 0) {
+            throw new RuntimeException("修改个人资料失败");
+        }
+
+        try {
+            notificationService.sendToUser(buildProfileUpdateNotification(userId, user, realName, phone, email));
+        } catch (Exception ignored) {
+            // 个人资料修改成功即可，通知失败不影响主流程
+        }
+    }
     
     /**
      * 获取用户角色
@@ -180,5 +262,41 @@ public class UserService {
     private String getUserRole(Long userId) {
         String role = userMapper.findRoleCodeByUserId(userId);
         return role != null && !role.isBlank() ? role : "OPERATOR"; // 默认角色
+    }
+
+    private String normalizeText(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private NotificationSendRequest buildProfileUpdateNotification(Long userId, User before, String realName, String phone, String email) {
+        StringBuilder changedFields = new StringBuilder();
+        appendChangedField(changedFields, "真实姓名", before.getRealName(), realName);
+        appendChangedField(changedFields, "手机号", before.getPhone(), phone);
+        appendChangedField(changedFields, "邮箱", before.getEmail(), email);
+
+        NotificationSendRequest request = new NotificationSendRequest();
+        request.setUserId(userId);
+        request.setTitle("个人资料更新成功");
+        if (changedFields.length() == 0) {
+            request.setContent("您的个人资料已更新。");
+        } else {
+            request.setContent("您已修改个人资料：" + changedFields + "。");
+        }
+        request.setType(0);
+        return request;
+    }
+
+    private void appendChangedField(StringBuilder builder, String label, String oldValue, String newValue) {
+        if (Objects.equals(normalizeText(oldValue), normalizeText(newValue))) {
+            return;
+        }
+        if (builder.length() > 0) {
+            builder.append('、');
+        }
+        builder.append(label);
     }
 }
