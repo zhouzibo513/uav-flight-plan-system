@@ -1,6 +1,8 @@
 package com.nuaa.uav.fpm.service;
 
 import com.nuaa.uav.fpm.dto.UpdateProfileRequest;
+import com.nuaa.uav.fpm.dto.PageResult;
+import com.nuaa.uav.fpm.dto.UserPageItem;
 import com.nuaa.uav.fpm.dto.notification.NotificationSendRequest;
 import com.nuaa.uav.fpm.entity.User;
 import com.nuaa.uav.fpm.mapper.PilotMapper;
@@ -19,12 +21,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -100,5 +106,33 @@ class UserServiceTest {
         request.setRealName("新姓名");
 
         assertDoesNotThrow(() -> userService.updateProfile(2L, request));
+    }
+
+    @Test
+    void pageUsers_shouldReturnPagedUserRows() {
+        UserPageItem item = new UserPageItem();
+        item.setUserId(10L);
+        item.setUsername("admin");
+        item.setRealName("系统管理员");
+        item.setPhone("13800000000");
+        item.setEmail("admin@example.com");
+        item.setRoleCode("ADMIN");
+        item.setRoleName("系统管理员");
+        item.setStatus(1);
+        item.setCreateTime(LocalDateTime.of(2024, 1, 1, 0, 0));
+
+        when(userMapper.countPageUsers("adm", "ADMIN", 1)).thenReturn(1L);
+        when(userMapper.findPageUsers("adm", "ADMIN", 1, 0L, 10)).thenReturn(List.of(item));
+
+        PageResult<UserPageItem> result = userService.pageUsers(1, 10, " adm ", " ADMIN ", 1);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getTotal());
+        assertEquals(1, result.getPageNum());
+        assertEquals(10, result.getPageSize());
+        assertEquals(1, result.getRecords().size());
+        assertEquals("admin", result.getRecords().get(0).getUsername());
+        verify(userMapper).countPageUsers("adm", "ADMIN", 1);
+        verify(userMapper).findPageUsers("adm", "ADMIN", 1, 0L, 10);
     }
 }

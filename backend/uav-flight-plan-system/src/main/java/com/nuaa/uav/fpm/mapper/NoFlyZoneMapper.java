@@ -20,7 +20,15 @@ public interface NoFlyZoneMapper {
 
     long countAll();
 
+    long countAllWithFilters(@Param("zoneCode") String zoneCode,
+                             @Param("zoneName") String zoneName);
+
     List<NoFlyZone> findPage(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    List<NoFlyZone> findPageWithFilters(@Param("zoneCode") String zoneCode,
+                                        @Param("zoneName") String zoneName,
+                                        @Param("offset") long offset,
+                                        @Param("pageSize") int pageSize);
 
     List<NoFlyZone> findConflicts(@Param("areaWkt") String areaWkt, @Param("altitude") java.math.BigDecimal altitude);
 }

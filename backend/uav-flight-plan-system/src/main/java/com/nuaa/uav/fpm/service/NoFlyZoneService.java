@@ -75,14 +75,22 @@ public class NoFlyZoneService {
         return noFlyZoneMapper.findById(zoneId);
     }
 
-    public PageResult<NoFlyZone> pageList(Integer pageNum, Integer pageSize) {
+    public PageResult<NoFlyZone> pageList(Integer pageNum, Integer pageSize, String zoneCode, String zoneName) {
         int safePageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
         int safePageSize = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
-        long total = noFlyZoneMapper.countAll();
+        String safeZoneCode = zoneCode == null ? null : zoneCode.trim();
+        String safeZoneName = zoneName == null ? null : zoneName.trim();
+        boolean noFilters = (safeZoneCode == null || safeZoneCode.isEmpty())
+                && (safeZoneName == null || safeZoneName.isEmpty());
+        long total = noFilters
+                ? noFlyZoneMapper.countAll()
+                : noFlyZoneMapper.countAllWithFilters(safeZoneCode, safeZoneName);
         long offset = (long) (safePageNum - 1) * safePageSize;
         List<NoFlyZone> records = total == 0
                 ? java.util.Collections.emptyList()
-                : noFlyZoneMapper.findPage(offset, safePageSize);
+                : (noFilters
+                    ? noFlyZoneMapper.findPage(offset, safePageSize)
+                    : noFlyZoneMapper.findPageWithFilters(safeZoneCode, safeZoneName, offset, safePageSize));
         return new PageResult<>(total, safePageNum, safePageSize, records);
     }
 

@@ -81,7 +81,11 @@ public class OperatorPlanController {
     public Result<PageResult<MyPlanItem>> myPlans(@org.springframework.security.core.annotation.AuthenticationPrincipal Object principal,
                                                   Authentication authentication,
                                                   @RequestParam(defaultValue = "1") Integer pageNum,
-                                                  @RequestParam(defaultValue = "10") Integer pageSize) {
+                                                  @RequestParam(defaultValue = "10") Integer pageSize,
+                                                  @RequestParam(required = false) String planNo,
+                                                  @RequestParam(required = false) String planName,
+                                                  @RequestParam(required = false) Integer status,
+                                                  @RequestParam(required = false) Long uavId) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return Result.error(401, "未认证");
         }
@@ -107,15 +111,19 @@ public class OperatorPlanController {
             return Result.error(403, "角色不匹配");
         }
 
-        return Result.ok(operatorPlanService.pageMyPlans(userId, pageNum, pageSize));
+        return Result.ok(operatorPlanService.pageMyPlans(userId, pageNum, pageSize, planNo, planName, status, uavId));
     }
 
-    @Operation(summary = "分页获取草稿箱", description = "pageNum 从 1 开始，pageSize 由前端指定，最大 100，仅返回草稿状态计划")
+    @Operation(summary = "分页获取草稿箱", description = "pageNum 从 1 开始，pageSize 由前端指定，最大 100，仅返回草稿状态计划，支持按编号/名称/状态/无人机筛选")
     @GetMapping("/draft/page")
     public Result<PageResult<MyPlanItem>> draftPlans(@org.springframework.security.core.annotation.AuthenticationPrincipal Object principal,
                                                      Authentication authentication,
                                                      @RequestParam(defaultValue = "1") Integer pageNum,
-                                                     @RequestParam(defaultValue = "10") Integer pageSize) {
+                                                     @RequestParam(defaultValue = "10") Integer pageSize,
+                                                     @RequestParam(required = false) String planNo,
+                                                     @RequestParam(required = false) String planName,
+                                                     @RequestParam(required = false) Integer status,
+                                                     @RequestParam(required = false) Long uavId) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return Result.error(401, "未认证");
         }
@@ -141,7 +149,7 @@ public class OperatorPlanController {
             return Result.error(403, "角色不匹配");
         }
 
-        return Result.ok(operatorPlanService.pageMyDraftPlans(userId, pageNum, pageSize));
+        return Result.ok(operatorPlanService.pageMyDraftPlans(userId, pageNum, pageSize, planNo, planName, status, uavId));
     }
 
     @Operation(summary = "查看飞行计划详情", description = "仅可查看本人提交的飞行计划详情")

@@ -162,14 +162,67 @@ public class OperationLogAspect {
         if (request == null) {
             return null;
         }
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
+        String forwardedFor = firstNonBlank(request.getHeader("X-Forwarded-For"));
+        if (forwardedFor != null) {
+            String firstForwardedIp = forwardedFor.split(",")[0].trim();
+            String normalizedForwardedIp = normalizeLoopback(firstForwardedIp);
+            if (normalizedForwardedIp != null) {
+                return normalizedForwardedIp;
+            }
         }
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
+
+        String realIp = firstNonBlank(request.getHeader("X-Real-IP"));
+        if (realIp != null) {
+            String normalizedRealIp = normalizeLoopback(realIp);
+            if (normalizedRealIp != null) {
+                return normalizedRealIp;
+            }
         }
-        return request.getRemoteAddr();
+
+        String forwarded = firstNonBlank(request.getHeader("Forwarded"));
+        if (forwarded != null) {
+            String forwardedIp = extractForwardedIp(forwarded);
+            if (forwardedIp != null) {
+                String normalizedForwardedIp = normalizeLoopback(forwardedIp);
+                if (normalizedForwardedIp != null) {
+                    return normalizedForwardedIp;
+                }
+            }
+        }
+
+        return normalizeLoopback(request.getRemoteAddr());
+    }
+
+    private String firstNonBlank(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private String extractForwardedIp(String forwardedHeader) {
+        String[] parts = forwardedHeader.split(";");
+        for (String part : parts) {
+            String trimmed = part.trim();
+            if (trimmed.regionMatches(true, 0, "for=", 0, 4)) {
+                String ip = trimmed.substring(4).trim();
+                if (ip.startsWith("\"") && ip.endsWith("\"") && ip.length() > 1) {
+                    ip = ip.substring(1, ip.length() - 1);
+                }
+                if (ip.startsWith("[") && ip.contains("]")) {
+                    ip = ip.substring(1, ip.indexOf(']'));
+                }
+                return ip;
+            }
+        }
+        return null;
+    }
+
+    private String normalizeLoopback(String ip) {
+        if (ip == null || ip.isBlank()) {
+            return null;
+        }
+        String normalized = ip.trim();
+        if ("0:0:0:0:0:0:0:1".equals(normalized) || "::1".equals(normalized) || "localhost".equalsIgnoreCase(normalized)) {
+            return "127.0.0.1";
+        }
+        return normalized;
     }
 }

@@ -97,12 +97,14 @@ public class NoFlyZoneController {
         return Result.ok(zone);
     }
 
-    @Operation(summary = "分页列出禁飞区")
+    @Operation(summary = "分页列出禁飞区", description = "支持按禁飞区编号和名称筛选，名称为模糊查询")
     @GetMapping("/list")
     public Result<PageResult<NoFlyZone>> list(@org.springframework.security.core.annotation.AuthenticationPrincipal Object principal,
                                           Authentication authentication,
                                           @RequestParam(defaultValue = "1") Integer pageNum,
-                                          @RequestParam(defaultValue = "10") Integer pageSize) {
+                                          @RequestParam(defaultValue = "10") Integer pageSize,
+                                          @RequestParam(required = false) String zoneCode,
+                                          @RequestParam(required = false) String zoneName) {
         if (authentication == null || !authentication.isAuthenticated()) return Result.error(401, "未认证");
         Long userId = null;
         if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser au) {
@@ -116,7 +118,7 @@ public class NoFlyZoneController {
         String actualRole = userMapper.findRoleCodeByUserId(userId);
         if (actualRole == null || !actualRole.equalsIgnoreCase("ADMIN")) return Result.error(403, "角色不匹配");
 
-        return Result.ok(noFlyZoneService.pageList(pageNum, pageSize));
+        return Result.ok(noFlyZoneService.pageList(pageNum, pageSize, zoneCode, zoneName));
     }
 
     @Operation(summary = "删除禁飞区")

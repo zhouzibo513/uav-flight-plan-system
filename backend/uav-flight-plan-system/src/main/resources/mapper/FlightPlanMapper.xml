@@ -23,11 +23,48 @@
         WHERE pilot_id = #{pilotId}
     </select>
 
+    <select id="countMyPlansByPilotIdWithFilters" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan fp
+        WHERE fp.pilot_id = #{pilotId}
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="planName != null and planName != ''">
+            AND fp.plan_name LIKE CONCAT('%', #{planName}, '%')
+        </if>
+        <if test="status != null">
+            AND fp.status = #{status}
+        </if>
+        <if test="uavId != null">
+            AND fp.uav_id = #{uavId}
+        </if>
+    </select>
+
     <select id="countMyDraftPlansByPilotId" resultType="long">
         SELECT COUNT(1)
         FROM flight_plan
         WHERE pilot_id = #{pilotId}
           AND status = 0
+    </select>
+
+    <select id="countMyDraftPlansByPilotIdWithFilters" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan fp
+        WHERE fp.pilot_id = #{pilotId}
+          AND fp.status = 0
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="planName != null and planName != ''">
+            AND fp.plan_name LIKE CONCAT('%', #{planName}, '%')
+        </if>
+        <if test="status != null">
+            AND fp.status = #{status}
+        </if>
+        <if test="uavId != null">
+            AND fp.uav_id = #{uavId}
+        </if>
     </select>
 
     <select id="findMyPlansByPilotId" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
@@ -61,6 +98,65 @@
         FROM flight_plan fp
         WHERE fp.pilot_id = #{pilotId}
           AND fp.status = 0
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findMyDraftPlansByPilotIdWithFilters" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            fp.status AS statusCode
+        FROM flight_plan fp
+        WHERE fp.pilot_id = #{pilotId}
+          AND fp.status = 0
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="planName != null and planName != ''">
+            AND fp.plan_name LIKE CONCAT('%', #{planName}, '%')
+        </if>
+        <if test="status != null">
+            AND fp.status = #{status}
+        </if>
+        <if test="uavId != null">
+            AND fp.uav_id = #{uavId}
+        </if>
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findMyPlansByPilotIdWithFilters" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            fp.status AS statusCode
+        FROM flight_plan fp
+        WHERE fp.pilot_id = #{pilotId}
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="planName != null and planName != ''">
+            AND fp.plan_name LIKE CONCAT('%', #{planName}, '%')
+        </if>
+        <if test="status != null">
+            AND fp.status = #{status}
+        </if>
+        <if test="uavId != null">
+            AND fp.uav_id = #{uavId}
+        </if>
         ORDER BY fp.create_time DESC, fp.plan_id DESC
         LIMIT #{offset}, #{pageSize}
     </select>

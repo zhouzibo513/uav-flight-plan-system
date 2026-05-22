@@ -2,9 +2,11 @@ package com.nuaa.uav.fpm.service;
 
 import com.nuaa.uav.fpm.dto.LoginRequest;
 import com.nuaa.uav.fpm.dto.LoginResponse;
+import com.nuaa.uav.fpm.dto.PageResult;
 import com.nuaa.uav.fpm.dto.ChangePasswordRequest;
 import com.nuaa.uav.fpm.dto.UpdateProfileRequest;
 import com.nuaa.uav.fpm.dto.RegisterRequest;
+import com.nuaa.uav.fpm.dto.UserPageItem;
 import com.nuaa.uav.fpm.entity.User;
 import com.nuaa.uav.fpm.entity.Pilot;
 import com.nuaa.uav.fpm.mapper.UserMapper;
@@ -21,6 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -171,6 +176,25 @@ public class UserService {
      */
     public User getUserByUsername(String username) {
         return userMapper.findByUsername(username);
+    }
+
+    /**
+     * 分页查询用户列表
+     */
+    public PageResult<UserPageItem> pageUsers(Integer pageNum, Integer pageSize, String username, String role, Integer status) {
+        int safePageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
+        int safePageSize = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
+        String safeUsername = normalizeText(username);
+        String safeRole = normalizeText(role);
+        if (safeRole != null) {
+            safeRole = safeRole.toUpperCase(Locale.ROOT);
+        }
+        long total = userMapper.countPageUsers(safeUsername, safeRole, status);
+        long offset = (long) (safePageNum - 1) * safePageSize;
+        List<UserPageItem> records = total == 0
+                ? Collections.emptyList()
+                : userMapper.findPageUsers(safeUsername, safeRole, status, offset, safePageSize);
+        return new PageResult<>(total, safePageNum, safePageSize, records);
     }
 
     /**

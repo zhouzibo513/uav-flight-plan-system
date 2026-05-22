@@ -23,38 +23,54 @@ public class OperatorPlanService {
     @Autowired
     private FlightPlanMapper flightPlanMapper;
 
-    public PageResult<MyPlanItem> pageMyPlans(Long userId, Integer pageNum, Integer pageSize) {
+    public PageResult<MyPlanItem> pageMyPlans(Long userId, Integer pageNum, Integer pageSize, String planNo, String planName, Integer status, Long uavId) {
         int safePageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
         int safePageSize = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
-        log.info("分页查询我的计划 - userId: {}, pageNum: {}, pageSize: {}", userId, safePageNum, safePageSize);
+        log.info("分页查询我的计划 - userId: {}, pageNum: {}, pageSize: {}, planNo: {}, planName: {}, status: {}, uavId: {}", userId, safePageNum, safePageSize, planNo, planName, status, uavId);
         Pilot pilot = pilotMapper.findByUserId(userId);
         if (pilot == null) {
             log.warn("没找到飞行员，pilot is null");
             return new PageResult<>(0L, safePageNum, safePageSize, Collections.emptyList());
         }
         log.info("找到飞行员了，pilotId: {}", pilot.getPilotId());
-        long total = flightPlanMapper.countMyPlansByPilotId(pilot.getPilotId());
+        String safePlanNo = planNo == null ? null : planNo.trim();
+        String safePlanName = planName == null ? null : planName.trim();
+        Long safeUavId = uavId;
+        boolean noFilters = (safePlanNo == null || safePlanNo.isEmpty()) && (safePlanName == null || safePlanName.isEmpty()) && status == null && safeUavId == null;
+        long total = noFilters
+                ? flightPlanMapper.countMyPlansByPilotId(pilot.getPilotId())
+                : flightPlanMapper.countMyPlansByPilotIdWithFilters(pilot.getPilotId(), safePlanNo, safePlanName, status, safeUavId);
         long offset = (long) (safePageNum - 1) * safePageSize;
         List<MyPlanItem> records = total == 0
                 ? Collections.emptyList()
-                : flightPlanMapper.findMyPlansByPilotId(pilot.getPilotId(), offset, safePageSize);
+                : (noFilters
+                    ? flightPlanMapper.findMyPlansByPilotId(pilot.getPilotId(), offset, safePageSize)
+                    : flightPlanMapper.findMyPlansByPilotIdWithFilters(pilot.getPilotId(), safePlanNo, safePlanName, status, safeUavId, offset, safePageSize));
         return new PageResult<>(total, safePageNum, safePageSize, records);
     }
 
-    public PageResult<MyPlanItem> pageMyDraftPlans(Long userId, Integer pageNum, Integer pageSize) {
+    public PageResult<MyPlanItem> pageMyDraftPlans(Long userId, Integer pageNum, Integer pageSize, String planNo, String planName, Integer status, Long uavId) {
         int safePageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
         int safePageSize = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
-        log.info("分页查询草稿箱 - userId: {}, pageNum: {}, pageSize: {}", userId, safePageNum, safePageSize);
+        log.info("分页查询草稿箱 - userId: {}, pageNum: {}, pageSize: {}, planNo: {}, planName: {}, status: {}, uavId: {}", userId, safePageNum, safePageSize, planNo, planName, status, uavId);
         Pilot pilot = pilotMapper.findByUserId(userId);
         if (pilot == null) {
             log.warn("没找到飞行员，pilot is null");
             return new PageResult<>(0L, safePageNum, safePageSize, Collections.emptyList());
         }
-        long total = flightPlanMapper.countMyDraftPlansByPilotId(pilot.getPilotId());
+        String safePlanNo = planNo == null ? null : planNo.trim();
+        String safePlanName = planName == null ? null : planName.trim();
+        Long safeUavId = uavId;
+        boolean noFilters = (safePlanNo == null || safePlanNo.isEmpty()) && (safePlanName == null || safePlanName.isEmpty()) && status == null && safeUavId == null;
+        long total = noFilters
+                ? flightPlanMapper.countMyDraftPlansByPilotId(pilot.getPilotId())
+                : flightPlanMapper.countMyDraftPlansByPilotIdWithFilters(pilot.getPilotId(), safePlanNo, safePlanName, status, safeUavId);
         long offset = (long) (safePageNum - 1) * safePageSize;
         List<MyPlanItem> records = total == 0
                 ? Collections.emptyList()
-                : flightPlanMapper.findMyDraftPlansByPilotId(pilot.getPilotId(), offset, safePageSize);
+                : (noFilters
+                    ? flightPlanMapper.findMyDraftPlansByPilotId(pilot.getPilotId(), offset, safePageSize)
+                    : flightPlanMapper.findMyDraftPlansByPilotIdWithFilters(pilot.getPilotId(), safePlanNo, safePlanName, status, safeUavId, offset, safePageSize));
         return new PageResult<>(total, safePageNum, safePageSize, records);
     }
 
