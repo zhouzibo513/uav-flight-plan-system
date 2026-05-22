@@ -10,10 +10,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Schema(description = "管理员仪表盘统计")
 public class AdminDashboard {
-    private Integer totalPlans;
-    private Integer pending;
-    private Integer approved;
-    private Integer airspaceChecks;
+    private Integer totalUsers;
+    private Integer todayActive;
     private Integer systemAlerts;
-    private Integer activeUsers;
+    private Integer totalPlans;
 }

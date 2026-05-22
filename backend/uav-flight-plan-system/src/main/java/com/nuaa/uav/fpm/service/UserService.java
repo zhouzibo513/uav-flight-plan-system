@@ -205,6 +205,31 @@ public class UserService {
     }
 
     /**
+     * 冻结用户账号
+     */
+    @Transactional
+    public void freezeUser(Long targetUserId) {
+        if (targetUserId == null) {
+            throw new RuntimeException("用户ID不能为空");
+        }
+        if (targetUserId == 1L) {
+            throw new RuntimeException("系统管理员账号不能被冻结");
+        }
+
+        User targetUser = userMapper.findById(targetUserId);
+        if (targetUser == null) {
+            throw new RuntimeException("用户不存在");
+        }
+
+        int rows = userMapper.updateStatus(targetUserId, 0);
+        if (rows <= 0) {
+            throw new RuntimeException("冻结账号失败");
+        }
+
+        tokenService.deleteToken(targetUserId);
+    }
+
+    /**
      * 修改当前登录用户密码
      */
     @Transactional

@@ -24,4 +24,44 @@
         )
     </insert>
 
+    <select id="countPageLogs" resultType="long" parameterType="map">
+        SELECT COUNT(1)
+        FROM operation_log ol
+        LEFT JOIN user u ON ol.user_id = u.user_id
+        <where>
+            <if test="operation != null and operation != ''">
+                AND ol.operation = #{operation}
+            </if>
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+        </where>
+    </select>
+
+    <select id="findPageLogs" resultType="com.nuaa.uav.fpm.dto.OperationLogPageItem" parameterType="map">
+        SELECT
+            ol.log_id as logId,
+            ol.user_id as userId,
+            u.username as username,
+            ol.operation as operation,
+            ol.method as method,
+            ol.params as params,
+            ol.ip as ip,
+            ol.result as result,
+            ol.duration_ms as durationMs,
+            ol.create_time as createTime
+        FROM operation_log ol
+        LEFT JOIN user u ON ol.user_id = u.user_id
+        <where>
+            <if test="operation != null and operation != ''">
+                AND ol.operation = #{operation}
+            </if>
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+        </where>
+        ORDER BY ol.create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
 </mapper>

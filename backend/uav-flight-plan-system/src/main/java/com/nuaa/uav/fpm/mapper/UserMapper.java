@@ -57,6 +57,11 @@ public interface UserMapper {
     int updatePassword(@Param("userId") Long userId, @Param("password") String password);
 
     /**
+     * 更新用户状态
+     */
+    int updateStatus(@Param("userId") Long userId, @Param("status") Integer status);
+
+    /**
      * 查询用户分页总数
      */
     long countPageUsers(@Param("username") String username,
