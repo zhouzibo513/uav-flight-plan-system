@@ -61,13 +61,26 @@
         <div class="header-right">
           <el-popover placement="bottom" width="300" trigger="click">
             <template #reference>
-              <el-badge is-dot class="notification-icon">
+              <el-badge :is-dot="unreadCount > 0" class="notification-icon">
                 <el-icon :size="20" style="cursor: pointer"><Bell /></el-icon>
               </el-badge>
             </template>
             <div class="notification-content">
               <h4>消息通知</h4>
-              <el-empty description="暂无新消息" :image-size="60" />
+              <el-empty v-if="notifications.length === 0" description="暂无新消息" :image-size="60" />
+              <div v-else class="notification-list">
+                <button
+                  v-for="item in notifications"
+                  :key="item.notifId"
+                  class="notification-item"
+                  type="button"
+                  @click="readNotification(item)"
+                >
+                  <strong>{{ item.title }}</strong>
+                  <span>{{ item.content }}</span>
+                  <small>{{ formatDisplayTime(item.createTime) }}</small>
+                </button>
+              </div>
             </div>
           </el-popover>
           <el-dropdown @command="handleHeaderCommand">
@@ -93,13 +106,14 @@
           :recent-plans="recentPlans"
           :process-steps="processSteps"
           @view-all="activeMenu = 'myPlans'"
+          @create-plan="activeMenu = 'create'"
         />
 
         <!-- 新建计划 -->
         <CreatePlanPage
           v-show="activeMenu === 'create'"
           :plan-form="planForm"
-          @submit="submitPlan"
+          @submit-plan="submitPlan"
           @save-draft="saveDraft"
         />
 
@@ -107,8 +121,12 @@
         <MyPlansPage
           v-show="activeMenu === 'myPlans'"
           :plans="myPlans"
+          :total="myPlansTotal"
+          :page-num="myPlansPageNum"
+          :page-size="pageSize"
           @view="viewPlan"
           @withdraw="withdrawPlan"
+          @page-change="handleMyPlansPageChange"
         />
 
         <!-- 空域校验 -->
@@ -123,25 +141,53 @@
         <DraftsPage
           v-show="activeMenu === 'drafts'"
           :drafts="draftPlans"
+          :total="draftPlansTotal"
+          :page-num="draftPlansPageNum"
+          :page-size="pageSize"
           @edit="editDraft"
           @delete="deleteDraft"
+          @page-change="handleDraftsPageChange"
         />
 
         <!-- 个人中心 -->
         <ProfilePage
+          ref="profilePageRef"
           v-show="activeMenu === 'profile'"
           :profile="profile"
           :stats="profileStats"
           :drones="boundDrones"
           @edit="handleEditProfile"
+          @change-password="handleChangePassword"
+          @create-uav="handleCreateUav"
+          @unbind-uav="handleUnbindUav"
         />
       </el-main>
     </el-container>
+
+    <el-dialog v-model="detailDialogVisible" title="飞行计划详情" width="720px">
+      <el-descriptions v-if="planDetail" :column="2" border>
+        <el-descriptions-item label="计划编号">{{ planDetail.planNo }}</el-descriptions-item>
+        <el-descriptions-item label="计划名称">{{ planDetail.planName }}</el-descriptions-item>
+        <el-descriptions-item label="任务类型">{{ planDetail.taskTypeName }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ planDetail.statusName }}</el-descriptions-item>
+        <el-descriptions-item label="飞行高度">{{ planDetail.flightHeight }} 米</el-descriptions-item>
+        <el-descriptions-item label="无人机ID">{{ planDetail.uavId }}</el-descriptions-item>
+        <el-descriptions-item label="开始时间">{{ formatDisplayTime(planDetail.startTime) }}</el-descriptions-item>
+        <el-descriptions-item label="结束时间">{{ formatDisplayTime(planDetail.endTime) }}</el-descriptions-item>
+        <el-descriptions-item label="空域校验">{{ getAirspaceCheckText(planDetail.airspaceCheckResult) }}</el-descriptions-item>
+        <el-descriptions-item label="更新时间">{{ formatDisplayTime(planDetail.updateTime) }}</el-descriptions-item>
+        <el-descriptions-item label="飞行区域" :span="2">{{ planDetail.flightArea || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="任务备注" :span="2">{{ planDetail.taskRemark || '-' }}</el-descriptions-item>
+        <el-descriptions-item v-if="planDetail.airspaceRejectReason" label="校验说明" :span="2">
+          {{ planDetail.airspaceRejectReason }}
+        </el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
   </el-container>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
@@ -155,9 +201,25 @@ import MyPlansPage from './components/MyPlansPage.vue'
 import AirspaceCheckPage from './components/AirspaceCheckPage.vue'
 import DraftsPage from './components/DraftsPage.vue'
 import ProfilePage from './components/ProfilePage.vue'
+import {
+  createOperatorPlan,
+  createUav,
+  deletePlan,
+  getDraftPlans,
+  getMyPlans,
+  getOperatorDashboard,
+  getPlanDetail,
+  revertPlanToDraft,
+  unbindUav,
+  validateAirspace
+} from '@/api/operator'
+import { getMyNotifications, getUnreadCount, markNotificationRead } from '@/api/notification'
+import { changePassword } from '@/api/auth'
+import { getUserById, updateMyProfile } from '@/api/user'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
+const pageSize = 10
 
 const menuTitles = {
   dashboard: '工作台',
@@ -171,12 +233,12 @@ const menuTitles = {
 const currentTitle = ref('工作台')
 
 // 统计数据
-const stats = [
-  { title: '累计计划', value: 128, desc: '当前账号下的飞行计划总数', icon: Document, color: '#3b82f6' },
-  { title: '待审批', value: 5, desc: '等待审批人员审核', icon: Clock, color: '#f59e0b' },
-  { title: '已通过', value: 112, desc: '已通过审批可执行', icon: TrendCharts, color: '#10b981' },
-  { title: '草稿箱', value: 11, desc: '未提交的计划草稿', icon: List, color: '#6366f1' }
-]
+const stats = ref([
+  { title: '累计计划', value: 0, desc: '当前账号下的飞行计划总数', icon: Document, gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+  { title: '待审批', value: 0, desc: '等待审批人员审核', icon: Clock, gradient: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' },
+  { title: '已通过', value: 0, desc: '已通过审批可执行', icon: TrendCharts, gradient: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' },
+  { title: '空域校验', value: 0, desc: '已完成空域校验的次数', icon: MapLocation, gradient: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' }
+])
 
 // 流程步骤
 const processSteps = [
@@ -187,24 +249,28 @@ const processSteps = [
 ]
 
 // 最近计划
-const recentPlans = [
-  { code: 'FP20240001', type: '电力巡检', area: '南京市江宁区', time: '2024-05-20 14:00', status: '待审批', tag: 'warning' },
-  { code: 'FP20240002', type: '航拍测绘', area: '无锡市滨湖区', time: '2024-05-21 09:30', status: '已通过', tag: 'success' },
-  { code: 'FP20240003', type: '物流配送', area: '苏州市工业园区', time: '2024-05-22 16:00', status: '待审批', tag: 'warning' },
-]
+const recentPlans = ref([])
 
 // 我的计划
-const myPlans = ref([
-  { code: 'FP20240001', name: '电力巡检任务', type: '电力巡检', area: '南京市江宁区', submitTime: '2024-05-20 14:00', status: '待审批', tag: 'warning' },
-  { code: 'FP20240002', name: '航拍测绘任务', type: '航拍测绘', area: '无锡市滨湖区', submitTime: '2024-05-21 09:30', status: '已通过', tag: 'success' },
-  { code: 'FP20240003', name: '物流配送任务', type: '物流配送', area: '苏州市工业园区', submitTime: '2024-05-22 16:00', status: '已驳回', tag: 'danger' },
-])
+const myPlans = ref([])
+const myPlansTotal = ref(0)
+const myPlansPageNum = ref(1)
+
+const detailDialogVisible = ref(false)
+const planDetail = ref(null)
+const profilePageRef = ref(null)
+
+const notifications = ref([])
+const unreadCount = ref(0)
+let notificationSource = null
 
 // 新建计划表单
 const planForm = ref({
   name: '',
   type: '',
   area: '',
+  height: 120,
+  uavId: '',
   time: [],
   description: ''
 })
@@ -219,16 +285,12 @@ const airspaceForm = ref({
 const airspaceResult = ref(null)
 
 // 草稿箱
-const draftPlans = ref([
-  { name: '未命名草稿', type: '电力巡检', area: '南京市', updateTime: '2024-05-22 10:00' },
-  { name: '航拍任务草稿', type: '航拍测绘', area: '无锡市', updateTime: '2024-05-21 15:30' }
-])
+const draftPlans = ref([])
+const draftPlansTotal = ref(0)
+const draftPlansPageNum = ref(1)
 
 // 绑定无人机
-const boundDrones = ref([
-  { code: 'UAV-001', model: 'M350 RTK', status: '可用', tag: 'success' },
-  { code: 'UAV-002', model: 'Mavic 3', status: '维护中', tag: 'warning' }
-])
+const boundDrones = ref([])
 
 // 个人资料
 const profile = ref({
@@ -241,16 +303,186 @@ const profile = ref({
 })
 
 const profileStats = ref({
-  totalPlanCount: 128,
-  approvalRate: 87,
-  droneCount: 2,
+  totalPlanCount: 0,
+  approvalRate: 0,
+  droneCount: 0,
   riskRecord: '正常'
 })
+
+const taskTypeMap = {
+  '测绘': 0,
+  '巡检': 1,
+  '物流': 2,
+  '其它': 3
+}
+
+function getStatusTag(status) {
+  const text = String(status || '')
+  if (text.includes('通过')) return 'success'
+  if (text.includes('驳回')) return 'danger'
+  if (text.includes('补充')) return 'warning'
+  if (text.includes('待')) return 'warning'
+  if (text.includes('草稿')) return 'info'
+  return ''
+}
+
+function formatDateTime(value) {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(value)
+  const pad = (num) => String(num).padStart(2, '0')
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+function formatDisplayTime(value) {
+  if (!value) return '-'
+  return String(value).replace('T', ' ').slice(0, 16)
+}
+
+function getAirspaceCheckText(value) {
+  if (value === 0) return '通过'
+  if (value === 1) return '不通过'
+  return '未校验'
+}
+
+function resetPlanForm() {
+  planForm.value = { name: '', type: '', area: '', height: 120, uavId: '', time: [], description: '' }
+}
+
+function normalizeUavId(value) {
+  const text = String(value || '').trim()
+  const numberText = text.match(/\d+$/)?.[0] || text
+
+  return Number(numberText)
+}
+
+function mapRecentPlan(item) {
+  return {
+    code: item.planNumber || item.code || '-',
+    type: item.taskType || item.type || '-',
+    area: item.flightArea || item.area || '-',
+    time: item.planTime || item.submitTime || '-',
+    status: item.status || '-',
+    tag: getStatusTag(item.status)
+  }
+}
+
+async function loadDashboard() {
+  const data = await getOperatorDashboard()
+
+  stats.value = [
+    { title: '累计计划', value: data?.totalPlans ?? 0, desc: '当前账号下的飞行计划总数', icon: Document, gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+    { title: '待审批', value: data?.pending ?? 0, desc: '等待审批人员审核', icon: Clock, gradient: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' },
+    { title: '已通过', value: data?.approved ?? 0, desc: '已通过审批可执行', icon: TrendCharts, gradient: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' },
+    { title: '空域校验', value: data?.airspaceChecks ?? 0, desc: '已完成空域校验的次数', icon: MapLocation, gradient: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' }
+  ]
+
+  recentPlans.value = (data?.recentPlans || []).map(mapRecentPlan)
+  profileStats.value.totalPlanCount = data?.totalPlans ?? 0
+  profileStats.value.approvalRate = data?.totalPlans ? Math.round(((data?.approved ?? 0) / data.totalPlans) * 100) : 0
+}
+
+async function loadMyPlans() {
+  const data = await getMyPlans({ pageNum: myPlansPageNum.value, pageSize })
+  myPlans.value = (data?.records || []).map((item) => ({
+    ...item,
+    tag: item.tag || getStatusTag(item.status)
+  }))
+  myPlansTotal.value = Number(data?.total || 0)
+}
+
+async function loadDraftPlans() {
+  const data = await getDraftPlans({ pageNum: draftPlansPageNum.value, pageSize })
+  draftPlans.value = (data?.records || []).map((item) => ({
+    ...item,
+    updateTime: item.updateTime || item.submitTime,
+    tag: item.tag || getStatusTag(item.status)
+  }))
+  draftPlansTotal.value = Number(data?.total || 0)
+}
+
+async function loadNotifications() {
+  const [listData, unreadData] = await Promise.all([
+    getMyNotifications({ pageNum: 1, pageSize: 6 }),
+    getUnreadCount()
+  ])
+  notifications.value = listData?.records || []
+  unreadCount.value = Number(unreadData?.unreadCount || 0)
+}
+
+async function loadProfile() {
+  const rawUser = localStorage.getItem('uav_user')
+  if (!rawUser) return
+
+  try {
+    const savedUser = JSON.parse(rawUser)
+    if (!savedUser?.userId) return
+
+    const data = await getUserById(savedUser.userId)
+    profile.value = {
+      username: data?.username || savedUser.username || '',
+      realName: data?.realName || '',
+      phone: data?.phone || '',
+      email: data?.email || '',
+      department: profile.value.department,
+      role: '操作人员'
+    }
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+async function loadOperatorData() {
+  try {
+    await Promise.all([loadDashboard(), loadMyPlans(), loadDraftPlans(), loadNotifications(), loadProfile()])
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+function connectNotifications() {
+  const token = localStorage.getItem('uav_token')
+  if (!token || notificationSource) return
+
+  notificationSource = new EventSource(`/api/notifications/stream?token=${encodeURIComponent(token)}`)
+
+  notificationSource.onmessage = () => {
+    loadNotifications()
+  }
+
+  notificationSource.onerror = () => {
+    notificationSource?.close()
+    notificationSource = null
+  }
+}
+
+async function readNotification(item) {
+  if (item?.notifId && item.isRead !== 1) {
+    await markNotificationRead(item.notifId)
+    await loadNotifications()
+  }
+}
 
 // 菜单选择
 const handleMenuSelect = (index) => {
   activeMenu.value = index
   currentTitle.value = menuTitles[index]
+
+  if (index === 'myPlans') {
+    loadMyPlans()
+  } else if (index === 'drafts') {
+    loadDraftPlans()
+  }
+}
+
+const handleMyPlansPageChange = (page) => {
+  myPlansPageNum.value = page
+  loadMyPlans()
+}
+
+const handleDraftsPageChange = (page) => {
+  draftPlansPageNum.value = page
+  loadDraftPlans()
 }
 
 // 头部命令
@@ -272,30 +504,82 @@ const handleLogout = () => {
   }).then(() => {
     localStorage.removeItem('uav_token')
     localStorage.removeItem('uav_role')
+    localStorage.removeItem('uav_user')
+    sessionStorage.removeItem('uav_session_login')
+    notificationSource?.close()
+    notificationSource = null
     ElMessage.success('已退出登录')
     router.push('/login')
   })
 }
 
 // 提交计划
-const submitPlan = () => {
-  if (!planForm.value.name || !planForm.value.type) {
+const submitPlan = async () => {
+  if (!planForm.value.name || !planForm.value.type || !planForm.value.time?.length || !planForm.value.uavId) {
     ElMessage.warning('请填写完整的计划信息')
     return
   }
-  ElMessage.success('计划已提交审批')
-  planForm.value = { name: '', type: '', area: '', time: [], description: '' }
+
+  try {
+    await createOperatorPlan({
+      planName: planForm.value.name,
+      taskType: taskTypeMap[planForm.value.type] ?? 3,
+      flightHeight: planForm.value.height,
+      startTime: formatDateTime(planForm.value.time[0]),
+      endTime: formatDateTime(planForm.value.time[1]),
+      uavId: normalizeUavId(planForm.value.uavId),
+      taskRemark: planForm.value.description,
+      status: 1,
+      flightArea: planForm.value.area
+    })
+
+    ElMessage.success('计划已提交审批')
+    resetPlanForm()
+    await loadOperatorData()
+    activeMenu.value = 'myPlans'
+    currentTitle.value = '我的计划'
+  } catch (error) {
+    console.error(error)
+  }
 }
 
 // 保存草稿
-const saveDraft = () => {
-  ElMessage.success('草稿已保存')
-  planForm.value = { name: '', type: '', area: '', time: [], description: '' }
+const saveDraft = async () => {
+  if (!planForm.value.name || !planForm.value.type || !planForm.value.time?.length || !planForm.value.uavId) {
+    ElMessage.warning('请填写计划名称、任务类型、计划时间和无人机ID')
+    return
+  }
+
+  try {
+    await createOperatorPlan({
+      planName: planForm.value.name,
+      taskType: taskTypeMap[planForm.value.type] ?? 3,
+      flightHeight: planForm.value.height,
+      startTime: formatDateTime(planForm.value.time[0]),
+      endTime: formatDateTime(planForm.value.time[1]),
+      uavId: normalizeUavId(planForm.value.uavId),
+      taskRemark: planForm.value.description,
+      status: 0,
+      flightArea: planForm.value.area
+    })
+
+    ElMessage.success('草稿已保存')
+    resetPlanForm()
+    await loadOperatorData()
+  } catch (error) {
+    console.error(error)
+  }
 }
 
 // 查看计划
-const viewPlan = (row) => {
-  ElMessage.info(`查看计划：${row.code}`)
+const viewPlan = async (row) => {
+  try {
+    planDetail.value = await getPlanDetail(row.planId)
+    detailDialogVisible.value = true
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '获取计划详情失败')
+  }
 }
 
 // 撤回计划
@@ -304,8 +588,10 @@ const withdrawPlan = (row) => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
-    ElMessage.success('计划已撤回')
+  }).then(async () => {
+    await revertPlanToDraft(row.planId)
+    ElMessage.success('计划已撤回至草稿箱')
+    await loadOperatorData()
   })
 }
 
@@ -315,21 +601,36 @@ const checkAirspace = () => {
     ElMessage.warning('请输入飞行区域')
     return
   }
-  
-  ElMessage.info('正在进行空域校验...')
-  
-  setTimeout(() => {
+
+  validateAirspace({
+    areaWkt: airspaceForm.value.area,
+    altitude: airspaceForm.value.height
+  }).then((data) => {
+    const allowed = Boolean(data?.allowed)
     airspaceResult.value = {
-      title: '校验通过',
-      type: 'success',
-      message: `飞行区域 ${airspaceForm.value.area} 空域环境正常，允许飞行。`
+      title: allowed ? '校验通过' : '校验不通过',
+      type: allowed ? 'success' : 'error',
+      message: allowed ? '当前飞行区域未命中禁飞区。' : '当前飞行区域与禁飞区存在冲突。',
+      conflicts: data?.conflicts || []
     }
-  }, 1000)
+    loadNotifications()
+  }).catch((error) => {
+    console.error(error)
+    ElMessage.error(error.message || '空域校验失败')
+  })
 }
 
 // 编辑草稿
 const editDraft = (row) => {
-  ElMessage.info(`编辑草稿：${row.name}`)
+  planForm.value = {
+    name: row.name || '',
+    type: row.type || '',
+    area: row.area || '',
+    height: 120,
+    uavId: row.uavId || '',
+    time: [],
+    description: ''
+  }
   activeMenu.value = 'create'
   currentTitle.value = '新建计划'
 }
@@ -341,24 +642,136 @@ const deleteDraft = (row) => {
     cancelButtonText: '取消',
     type: 'warning'
   }).then(() => {
-    ElMessage.success('草稿已删除')
+    deletePlan(row.planId).then(async () => {
+      ElMessage.success('草稿已删除')
+      await loadOperatorData()
+    }).catch((error) => {
+      console.error(error)
+      ElMessage.error(error.message || '草稿删除失败')
+    })
   })
 }
 
 // 编辑个人资料
-const handleEditProfile = (formData) => {
-  // 更新个人资料
-  if (formData.realName) profile.value.realName = formData.realName
-  if (formData.phone) profile.value.phone = formData.phone
-  if (formData.email) profile.value.email = formData.email
-  if (formData.department) profile.value.department = formData.department
-  
-  // TODO: 调用API保存个人资料
-  console.log('保存个人资料:', formData)
+const handleEditProfile = async (formData) => {
+  try {
+    await updateMyProfile({
+      realName: formData.realName,
+      phone: formData.phone,
+      email: formData.email
+    })
+    profile.value = {
+      ...profile.value,
+      realName: formData.realName,
+      phone: formData.phone,
+      email: formData.email,
+      department: formData.department
+    }
+    ElMessage.success('个人资料更新成功')
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '个人资料更新失败')
+  }
 }
+
+const handleChangePassword = async (formData) => {
+  try {
+    await changePassword(formData)
+    ElMessage.success('密码修改成功')
+    profilePageRef.value?.closePasswordDialog()
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '密码修改失败')
+  }
+}
+
+const handleCreateUav = async (formData) => {
+  try {
+    const uavId = await createUav(formData)
+    boundDrones.value = [
+      ...boundDrones.value,
+      {
+        uavId,
+        code: formData.uavCode,
+        model: formData.model,
+        status: formData.status === 1 ? '可用' : '停用',
+        tag: formData.status === 1 ? 'success' : 'info'
+      }
+    ]
+    profileStats.value.droneCount = boundDrones.value.length
+    profilePageRef.value?.closeUavDialog()
+    ElMessage.success('无人机添加成功')
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '无人机添加失败')
+  }
+}
+
+const handleUnbindUav = async (row) => {
+  if (!row?.uavId) {
+    ElMessage.warning('当前无人机缺少后端ID，无法解绑')
+    return
+  }
+
+  try {
+    await unbindUav(row.uavId)
+    boundDrones.value = boundDrones.value.filter((item) => item.uavId !== row.uavId)
+    profileStats.value.droneCount = boundDrones.value.length
+    ElMessage.success('无人机解绑成功')
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '无人机解绑失败')
+  }
+}
+
+onMounted(() => {
+  loadOperatorData()
+  connectNotifications()
+})
+
+onBeforeUnmount(() => {
+  notificationSource?.close()
+  notificationSource = null
+})
 </script>
 
 <style>
 /* 所有公共样式已移至 dashboard-components.css */
 /* 此文件仅保留特定角色的自定义样式（如果有） */
+.notification-list {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.notification-item {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-item:hover {
+  background: #f8fafc;
+}
+
+.notification-item strong {
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.notification-item span {
+  color: #475569;
+  font-size: 13px;
+}
+
+.notification-item small {
+  color: #94a3b8;
+}
 </style>

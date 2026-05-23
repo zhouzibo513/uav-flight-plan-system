@@ -20,10 +20,20 @@
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="$emit('view', row)">查看</el-button>
-            <el-button v-if="row.status === '待审批'" type="danger" link @click="$emit('withdraw', row)">撤回</el-button>
+            <el-button v-if="row.statusCode === 1 || row.status === '待审批'" type="danger" link @click="$emit('withdraw', row)">撤回</el-button>
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination
+        v-if="total > pageSize"
+        class="table-pagination"
+        background
+        layout="prev, pager, next"
+        :current-page="pageNum"
+        :page-size="pageSize"
+        :total="total"
+        @current-change="$emit('page-change', $event)"
+      />
     </el-card>
   </div>
 </template>
@@ -33,10 +43,22 @@ defineProps({
   plans: {
     type: Array,
     default: () => []
+  },
+  total: {
+    type: Number,
+    default: 0
+  },
+  pageNum: {
+    type: Number,
+    default: 1
+  },
+  pageSize: {
+    type: Number,
+    default: 10
   }
 })
 
-defineEmits(['view', 'withdraw'])
+defineEmits(['view', 'withdraw', 'page-change'])
 </script>
 
 <style scoped>
@@ -47,5 +69,10 @@ defineEmits(['view', 'withdraw'])
 
 .card-header {
   font-weight: 700;
+}
+
+.table-pagination {
+  margin-top: 18px;
+  justify-content: flex-end;
 }
 </style>

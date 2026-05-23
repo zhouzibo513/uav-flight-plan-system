@@ -134,6 +134,7 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Key, User } from '@element-plus/icons-vue'
+import { login } from '@/api/auth'
 
 const router = useRouter()
 const route = useRoute()
@@ -341,24 +342,7 @@ function handleLogin() {
     loginLoading.value = true
 
     try {
-      const resp = await fetch('http://localhost:8080/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: loginForm.username, password: loginForm.password })
-      })
-
-      if (!resp.ok) {
-        ElMessage.error('登录请求失败')
-        return
-      }
-
-      const json = await resp.json()
-      if (json.code !== 200) {
-        ElMessage.error(json.message || '登录失败')
-        return
-      }
-
-      const data = json.data || {}
+      const data = await login({ username: loginForm.username, password: loginForm.password })
       const token = data.token
       const roleRaw = data.role || ''
       const role = roleRaw.toLowerCase()
@@ -382,7 +366,7 @@ function handleLogin() {
       ElMessage.success('登录成功')
     } catch (e) {
       console.error(e)
-      ElMessage.error('网络异常，请重试')
+      ElMessage.error(e.message || '登录失败')
     } finally {
       loginLoading.value = false
     }

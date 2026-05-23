@@ -103,14 +103,28 @@ CREATE TABLE `pilot` (
                          `pending_count` int NOT NULL DEFAULT 0 COMMENT '待审批数',
                          `approved_count` int NOT NULL DEFAULT 0 COMMENT '已通过数',
                          `airspace_check_count` int NOT NULL DEFAULT 0 COMMENT '空域校验数',
-                         
                          PRIMARY KEY (`pilot_id`),
                          UNIQUE KEY `uk_license_no` (`license_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='驾驶员表';
 ALTER TABLE pilot
 ADD COLUMN user_id BIGINT NULL COMMENT '关联系统用户ID' AFTER phone;
+
 -- =============================================
--- 8. 飞行计划主表 flight_plan
+-- 8. 无人机-驾驶员关联表 uavpilot
+-- =============================================
+CREATE TABLE `uavpilot` (
+                           `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+                           `uav_id` bigint NOT NULL COMMENT '无人机ID',
+                           `pilot_id` bigint NOT NULL COMMENT '驾驶员ID',
+                           `create_time` datetime NOT NULL COMMENT '创建时间',
+                           PRIMARY KEY (`id`),
+                           UNIQUE KEY `uk_uav_pilot` (`uav_id`, `pilot_id`),
+                           KEY `idx_uav_id` (`uav_id`),
+                           KEY `idx_pilot_id` (`pilot_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='无人机与驾驶员关联表';
+
+-- =============================================
+-- 9. 飞行计划主表 flight_plan
 -- =============================================
 CREATE TABLE `flight_plan` (
                                `plan_id` bigint NOT NULL AUTO_INCREMENT COMMENT '计划内部ID',
@@ -124,7 +138,7 @@ CREATE TABLE `flight_plan` (
                                `uav_id` bigint NOT NULL COMMENT '无人机ID',
                                `task_remark` varchar(1024) DEFAULT NULL COMMENT '任务备注',
                                `pilot_id` bigint NOT NULL COMMENT '驾驶员ID',
-                               `status` tinyint(1) DEFAULT '0' COMMENT '0-草稿 1-待审批 2-通过 3-驳回 4-补充 5-同步 6-监控中 7-完成',
+                               `status` tinyint(1) DEFAULT '0' COMMENT '0-草稿 1-待审批 2-通过 3-驳回 4-飞行中 5-结束',
                                `airspace_check_result` tinyint(1) DEFAULT NULL COMMENT '0-通过 1-驳回 2-待审核',
                                `airspace_reject_reason` varchar(128) DEFAULT NULL COMMENT '驳回原因',
                                `create_time` datetime NOT NULL COMMENT '提交时间',
@@ -137,7 +151,7 @@ CREATE TABLE `flight_plan` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='飞行计划主表';
 
 -- =============================================
--- 9. 审批记录表 plan_audit_record
+-- 10. 审批记录表 plan_audit_record
 -- =============================================
 CREATE TABLE `plan_audit_record` (
                                      `record_id` bigint NOT NULL AUTO_INCREMENT,
@@ -151,7 +165,7 @@ CREATE TABLE `plan_audit_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审批记录表';
 
 -- =============================================
--- 10. 实时监控数据表 monitor_data（按天分表）
+-- 11. 实时监控数据表 monitor_data（按天分表）
 -- =============================================
 CREATE TABLE `monitor_data` (
                                 `id` bigint NOT NULL AUTO_INCREMENT,
@@ -173,7 +187,7 @@ CREATE TABLE `monitor_data` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='实时监控数据表';
 
 -- =============================================
--- 11. 告警记录表 alert_record
+-- 12. 告警记录表 alert_record
 -- =============================================
 CREATE TABLE `alert_record` (
                                 `alert_id` bigint NOT NULL AUTO_INCREMENT,
@@ -188,7 +202,7 @@ CREATE TABLE `alert_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警记录表';
 
 -- =============================================
--- 12. 系统配置表 system_config
+-- 13. 系统配置表 system_config
 -- =============================================
 CREATE TABLE `system_config` (
                                  `config_id` int NOT NULL AUTO_INCREMENT,
@@ -200,7 +214,7 @@ CREATE TABLE `system_config` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统配置表';
 
 -- =============================================
--- 13. 操作日志表 operation_log
+-- 14. 操作日志表 operation_log
 -- =============================================
 CREATE TABLE `operation_log` (
                                  `log_id` bigint NOT NULL AUTO_INCREMENT,
@@ -218,7 +232,7 @@ CREATE TABLE `operation_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
 
 -- =============================================
--- 14. 备份记录表 backup_record
+-- 15. 备份记录表 backup_record
 -- =============================================
 CREATE TABLE `backup_record` (
                                  `backup_id` bigint NOT NULL AUTO_INCREMENT,
@@ -231,7 +245,7 @@ CREATE TABLE `backup_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='备份记录表';
 
 -- =============================================
--- 15. 消息通知表 notification
+-- 16. 消息通知表 notification
 -- =============================================
 CREATE TABLE `notification` (
                                 `notif_id` bigint NOT NULL AUTO_INCREMENT,
@@ -244,6 +258,28 @@ CREATE TABLE `notification` (
                                 PRIMARY KEY (`notif_id`),
                                 KEY `idx_user_read` (`user_id`,`is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='消息通知表';
--- 插入测试数据（密码是 123456 的 BCrypt 加密结果）
-INSERT INTO `user` (`username`, `password`, `real_name`, `email`, `status`, `create_time`) 
-VALUES ('admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '管理员', 'admin@example.com', 1, NOW());
+
+-- =============================================
+-- 17. 禁飞区表 no_fly_zone
+-- =============================================
+
+CREATE TABLE `no_fly_zone` (
+                                `zone_id` bigint NOT NULL AUTO_INCREMENT COMMENT '禁飞区ID',
+                                `zone_code` varchar(32) NOT NULL COMMENT '禁飞区编号',
+                                `zone_name` varchar(64) NOT NULL COMMENT '禁飞区名称',
+                                `zone_type` tinyint(1) NOT NULL DEFAULT '0' COMMENT '0-永久 1-临时 2-事件触发',
+                                `area` polygon NOT NULL COMMENT '禁飞区域',
+                                `min_altitude` decimal(8,1) DEFAULT NULL COMMENT '最低限制高度',
+                                `max_altitude` decimal(8,1) DEFAULT NULL COMMENT '最高限制高度',
+                                `status` tinyint(1) NOT NULL DEFAULT '1' COMMENT '1-启用 0-停用',
+                                `remark` varchar(256) DEFAULT NULL COMMENT '备注',
+                                `create_by` bigint DEFAULT NULL COMMENT '创建人',
+                                `create_time` datetime NOT NULL COMMENT '创建时间',
+                                `update_by` bigint DEFAULT NULL COMMENT '最后修改人',
+                                `update_time` datetime DEFAULT NULL COMMENT '最后修改时间',
+                                `version` int NOT NULL DEFAULT '0' COMMENT '乐观锁',
+                                PRIMARY KEY (`zone_id`),
+                                UNIQUE KEY `uk_zone_code` (`zone_code`),
+                                KEY `idx_zone_status` (`status`),
+                                SPATIAL KEY `spatial_area` (`area`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='禁飞区表';

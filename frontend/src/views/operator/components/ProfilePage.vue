@@ -187,7 +187,7 @@
                   <h3>绑定无人机</h3>
                 </div>
               </div>
-              <el-button type="primary" size="small">
+              <el-button type="primary" size="small" @click="showUavDialog = true">
                 <el-icon><plus /></el-icon>
                 添加无人机
               </el-button>
@@ -380,6 +380,51 @@
       </template>
     </el-dialog>
 
+    <!-- 添加无人机弹窗 -->
+    <el-dialog
+      v-model="showUavDialog"
+      title="添加无人机"
+      width="520px"
+      :close-on-click-modal="false"
+      class="modern-dialog"
+    >
+      <el-form :model="uavForm" label-width="110px" class="edit-form">
+        <el-form-item label="无人机编号">
+          <el-input v-model="uavForm.uavCode" placeholder="请输入无人机编号">
+            <template #prefix>
+              <el-icon><cpu /></el-icon>
+            </template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="型号">
+          <el-input v-model="uavForm.model" placeholder="请输入无人机型号">
+            <template #prefix>
+              <el-icon><monitor /></el-icon>
+            </template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="uavForm.status" placeholder="请选择状态" style="width: 100%">
+            <el-option label="可用" :value="1" />
+            <el-option label="停用" :value="0" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="最近年检日期">
+          <el-date-picker
+            v-model="uavForm.lastInspectDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="请选择日期"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showUavDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleCreateUav">保存</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 修改密码弹窗 -->
     <el-dialog
       v-model="showPasswordDialog"
@@ -480,7 +525,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['edit'])
+const emit = defineEmits(['edit', 'change-password', 'create-uav', 'unbind-uav'])
 
 const avatarLabel = computed(() => {
   const name = (props.profile.realName || props.profile.username || 'UAV').trim()
@@ -497,6 +542,7 @@ const profileCompletion = computed(() => {
 const showEditDialog = ref(false)
 const showPasswordDialog = ref(false)
 const showSettingsDialog = ref(false)
+const showUavDialog = ref(false)
 
 // 编辑表单
 const editForm = reactive({
@@ -511,6 +557,13 @@ const passwordForm = reactive({
   oldPassword: '',
   newPassword: '',
   confirmPassword: ''
+})
+
+const uavForm = reactive({
+  uavCode: '',
+  model: '',
+  status: 1,
+  lastInspectDate: ''
 })
 
 // 设置
@@ -530,9 +583,8 @@ const initEditForm = () => {
 
 // 保存个人资料
 const handleSaveProfile = () => {
-  emit('edit', editForm)
+  emit('edit', { ...editForm })
   showEditDialog.value = false
-  ElMessage.success('个人资料更新成功')
 }
 
 // 修改密码
@@ -545,30 +597,60 @@ const handleChangePassword = () => {
     ElMessage.error('两次输入的密码不一致')
     return
   }
-  // TODO: 调用API修改密码
-  ElMessage.success('密码修改成功')
-  showPasswordDialog.value = false
-  passwordForm.oldPassword = ''
-  passwordForm.newPassword = ''
-  passwordForm.confirmPassword = ''
+  emit('change-password', { ...passwordForm })
 }
 
 // 保存设置
 const handleSaveSettings = () => {
-  // TODO: 调用API保存设置
   ElMessage.success('设置保存成功')
   showSettingsDialog.value = false
 }
 
 // 解绑无人机
 const handleUnbind = (row) => {
-  // TODO: 调用API解绑无人机
-  ElMessage.success('无人机解绑成功')
+  emit('unbind-uav', row)
+}
+
+const handleCreateUav = () => {
+  if (!uavForm.uavCode || !uavForm.model) {
+    ElMessage.warning('请填写无人机编号和型号')
+    return
+  }
+
+  emit('create-uav', { ...uavForm })
+}
+
+function resetPasswordForm() {
+  passwordForm.oldPassword = ''
+  passwordForm.newPassword = ''
+  passwordForm.confirmPassword = ''
+}
+
+function resetUavForm() {
+  uavForm.uavCode = ''
+  uavForm.model = ''
+  uavForm.status = 1
+  uavForm.lastInspectDate = ''
+}
+
+function closePasswordDialog() {
+  showPasswordDialog.value = false
+  resetPasswordForm()
+}
+
+function closeUavDialog() {
+  showUavDialog.value = false
+  resetUavForm()
 }
 
 // 监听弹窗打开，初始化表单
 watch(showEditDialog, (val) => {
   if (val) initEditForm()
+})
+
+defineExpose({
+  closePasswordDialog,
+  closeUavDialog
 })
 </script>
 

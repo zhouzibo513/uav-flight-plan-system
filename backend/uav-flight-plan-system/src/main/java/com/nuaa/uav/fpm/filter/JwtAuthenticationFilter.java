@@ -35,9 +35,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
         
-        // 登录和注册接口不需要Token验证
+        // 仅登录和注册接口不需要Token验证，其他认证接口仍需要从JWT中恢复当前用户
         String uri = request.getRequestURI();
-        if (uri.startsWith("/api/auth/") || 
+        if (uri.equals("/api/auth/login") ||
+            uri.equals("/api/auth/register") ||
             uri.startsWith("/swagger-ui") || 
             uri.startsWith("/v3/api-docs") ||
             uri.equals("/swagger-ui.html")) {

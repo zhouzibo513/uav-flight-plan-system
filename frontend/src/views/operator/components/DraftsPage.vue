@@ -7,6 +7,7 @@
         </div>
       </template>
       <el-table :data="drafts" stripe style="width: 100%">
+        <el-table-column prop="code" label="计划编号" width="180" />
         <el-table-column prop="name" label="草稿名称" />
         <el-table-column prop="type" label="任务类型" width="120" />
         <el-table-column prop="area" label="飞行区域" />
@@ -18,6 +19,16 @@
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination
+        v-if="total > pageSize"
+        class="table-pagination"
+        background
+        layout="prev, pager, next"
+        :current-page="pageNum"
+        :page-size="pageSize"
+        :total="total"
+        @current-change="$emit('page-change', $event)"
+      />
     </el-card>
   </div>
 </template>
@@ -27,10 +38,22 @@ defineProps({
   drafts: {
     type: Array,
     default: () => []
+  },
+  total: {
+    type: Number,
+    default: 0
+  },
+  pageNum: {
+    type: Number,
+    default: 1
+  },
+  pageSize: {
+    type: Number,
+    default: 10
   }
 })
 
-defineEmits(['edit', 'delete'])
+defineEmits(['edit', 'delete', 'page-change'])
 </script>
 
 <style scoped>
@@ -41,5 +64,10 @@ defineEmits(['edit', 'delete'])
 
 .card-header {
   font-weight: 700;
+}
+
+.table-pagination {
+  margin-top: 18px;
+  justify-content: flex-end;
 }
 </style>

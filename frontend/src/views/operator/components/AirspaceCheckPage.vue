@@ -8,7 +8,7 @@
       </template>
       <el-form :model="airspaceForm" label-width="120px">
         <el-form-item label="飞行区域">
-          <el-input v-model="airspaceForm.area" placeholder="请输入飞行区域" />
+          <el-input v-model="airspaceForm.area" type="textarea" :rows="3" placeholder="请输入或粘贴飞行区域" />
         </el-form-item>
         <el-form-item label="飞行高度">
           <el-input-number v-model="airspaceForm.height" :min="0" :max="3000" style="width: 100%" />
@@ -25,6 +25,12 @@
       <el-alert v-if="airspaceResult" :title="airspaceResult.title" :type="airspaceResult.type" :closable="false" show-icon style="margin-top: 20px">
         {{ airspaceResult.message }}
       </el-alert>
+
+      <el-table v-if="airspaceResult?.conflicts?.length" :data="airspaceResult.conflicts" stripe style="width: 100%; margin-top: 16px">
+        <el-table-column prop="zoneId" label="禁飞区ID" width="100" />
+        <el-table-column prop="zoneName" label="禁飞区名称" />
+        <el-table-column prop="remark" label="备注" />
+      </el-table>
     </el-card>
   </div>
 </template>

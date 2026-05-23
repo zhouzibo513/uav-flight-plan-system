@@ -138,7 +138,7 @@ import {
   Operation, Location, Clock, CircleCheck, MapLocation 
 } from '@element-plus/icons-vue'
 
-defineProps({
+const props = defineProps({
   stats: {
     type: Array,
     default: () => []
@@ -160,36 +160,7 @@ defineProps({
 
 defineEmits(['view-all', 'create-plan'])
 
-const heroCards = computed(() => [
-  { 
-    title: '累计计划', 
-    value: '128', 
-    desc: '当前账号下的飞行计划总数',
-    icon: 'Document',
-    gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-  },
-  { 
-    title: '待审批', 
-    value: '5', 
-    desc: '等待审批人员审核的任务',
-    icon: 'Clock',
-    gradient: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)'
-  },
-  { 
-    title: '已通过', 
-    value: '112', 
-    desc: '已通过审批可执行的计划',
-    icon: 'CircleCheck',
-    gradient: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)'
-  },
-  { 
-    title: '空域校验', 
-    value: '156', 
-    desc: '已完成空域校验的次数',
-    icon: 'MapLocation',
-    gradient: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)'
-  }
-])
+const heroCards = computed(() => props.stats)
 
 const getStepGradient = (index) => {
   const gradients = [

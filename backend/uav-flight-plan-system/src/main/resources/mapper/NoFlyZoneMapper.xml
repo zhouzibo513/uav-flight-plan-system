@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.NoFlyZoneMapper">
+
+    <resultMap id="NoFlyZoneResult" type="com.nuaa.uav.fpm.entity.NoFlyZone">
+        <id column="zone_id" property="zoneId" />
+        <result column="zone_code" property="zoneCode" />
+        <result column="zone_name" property="zoneName" />
+        <result column="zone_type" property="zoneType" />
+        <result column="area" property="area" />
+        <result column="min_altitude" property="minAltitude" />
+        <result column="max_altitude" property="maxAltitude" />
+        <result column="status" property="status" />
+        <result column="remark" property="remark" />
+        <result column="create_by" property="createBy" />
+        <result column="create_time" property="createTime" />
+        <result column="update_by" property="updateBy" />
+        <result column="update_time" property="updateTime" />
+        <result column="version" property="version" />
+    </resultMap>
+
+    <select id="findById" resultMap="NoFlyZoneResult" parameterType="long">
+        SELECT
+            zone_id,
+            zone_code,
+            zone_name,
+            zone_type,
+            ST_AsText(area) AS area,
+            min_altitude,
+            max_altitude,
+            status,
+            remark,
+            create_by,
+            create_time,
+            update_by,
+            update_time,
+            version
+        FROM no_fly_zone
+        WHERE zone_id = #{zoneId}
+    </select>
+
+    <select id="findAll" resultMap="NoFlyZoneResult">
+        SELECT
+            zone_id,
+            zone_code,
+            zone_name,
+            zone_type,
+            ST_AsText(area) AS area,
+            min_altitude,
+            max_altitude,
+            status,
+            remark,
+            create_by,
+            create_time,
+            update_by,
+            update_time,
+            version
+        FROM no_fly_zone
+        ORDER BY zone_id DESC
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*)
+        FROM no_fly_zone
+    </select>
+
+    <select id="countAllWithFilters" resultType="long">
+        SELECT COUNT(*)
+        FROM no_fly_zone
+        WHERE 1 = 1
+        <if test="zoneCode != null and zoneCode != ''">
+            AND zone_code = #{zoneCode}
+        </if>
+        <if test="zoneName != null and zoneName != ''">
+            AND zone_name LIKE CONCAT('%', #{zoneName}, '%')
+        </if>
+    </select>
+
+    <select id="findPage" resultMap="NoFlyZoneResult">
+        SELECT
+            zone_id,
+            zone_code,
+            zone_name,
+            zone_type,
+            ST_AsText(area) AS area,
+            min_altitude,
+            max_altitude,
+            status,
+            remark,
+            create_by,
+            create_time,
+            update_by,
+            update_time,
+            version
+        FROM no_fly_zone
+        ORDER BY zone_id DESC
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="findPageWithFilters" resultMap="NoFlyZoneResult">
+        SELECT
+            zone_id,
+            zone_code,
+            zone_name,
+            zone_type,
+            ST_AsText(area) AS area,
+            min_altitude,
+            max_altitude,
+            status,
+            remark,
+            create_by,
+            create_time,
+            update_by,
+            update_time,
+            version
+        FROM no_fly_zone
+        WHERE 1 = 1
+        <if test="zoneCode != null and zoneCode != ''">
+            AND zone_code = #{zoneCode}
+        </if>
+        <if test="zoneName != null and zoneName != ''">
+            AND zone_name LIKE CONCAT('%', #{zoneName}, '%')
+        </if>
+        ORDER BY zone_id DESC
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <insert id="insertNoFlyZone" parameterType="com.nuaa.uav.fpm.entity.NoFlyZone" useGeneratedKeys="true" keyProperty="zoneId">
+        INSERT INTO no_fly_zone
+        (zone_code, zone_name, zone_type, area, min_altitude, max_altitude, status, remark, create_by, create_time, update_by, update_time, version)
+        VALUES
+        (#{zoneCode}, #{zoneName}, #{zoneType}, ST_GeomFromText(#{area}), #{minAltitude}, #{maxAltitude}, #{status}, #{remark}, #{createBy}, #{createTime}, #{updateBy}, #{updateTime}, #{version})
+    </insert>
+
+    <update id="updateNoFlyZone" parameterType="com.nuaa.uav.fpm.entity.NoFlyZone">
+        UPDATE no_fly_zone
+        SET
+            zone_code = #{zoneCode},
+            zone_name = #{zoneName},
+            zone_type = #{zoneType},
+            area = ST_GeomFromText(#{area}),
+            min_altitude = #{minAltitude},
+            max_altitude = #{maxAltitude},
+            status = #{status},
+            remark = #{remark},
+            update_by = #{updateBy},
+            update_time = #{updateTime},
+            version = #{version}
+        WHERE zone_id = #{zoneId}
+    </update>
+
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM no_fly_zone WHERE zone_id = #{zoneId}
+    </delete>
+
+    <select id="findConflicts" resultMap="NoFlyZoneResult">
+        SELECT
+            zone_id,
+            zone_code,
+            zone_name,
+            zone_type,
+            ST_AsText(area) AS area,
+            min_altitude,
+            max_altitude,
+            status,
+            remark,
+            create_by,
+            create_time,
+            update_by,
+            update_time,
+            version
+        FROM no_fly_zone
+        WHERE ST_Intersects(ST_GeomFromText(#{areaWkt}), area)
+        AND (
+            (#{altitude} IS NOT NULL AND #{altitude} BETWEEN COALESCE(min_altitude, 0) AND COALESCE(max_altitude, 0))
+            OR (#{altitude} IS NULL)
+        )
+    </select>
+
+</mapper>

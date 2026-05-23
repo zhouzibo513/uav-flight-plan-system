@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.OperationLogMapper">
+
+    <insert id="insert" parameterType="com.nuaa.uav.fpm.entity.OperationLog" useGeneratedKeys="true" keyProperty="logId">
+        INSERT INTO operation_log (
+            user_id,
+            operation,
+            method,
+            params,
+            ip,
+            result,
+            duration_ms,
+            create_time
+        ) VALUES (
+            #{userId},
+            #{operation},
+            #{method},
+            #{params},
+            #{ip},
+            #{result},
+            #{durationMs},
+            #{createTime}
+        )
+    </insert>
+
+</mapper>

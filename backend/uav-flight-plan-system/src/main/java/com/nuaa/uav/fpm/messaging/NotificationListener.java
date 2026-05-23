@@ -30,7 +30,7 @@ public class NotificationListener {
         try {
             JsonNode json = objectMapper.readTree(message);
             Long userId = json.get("userId").asLong();
-            String content = json.get("content").asText();
+            String content = objectMapper.writeValueAsString(json);
 
             log.info("收到通知 -> 用户{}: {}", userId, content);
             sseService.sendToUser(userId, content);

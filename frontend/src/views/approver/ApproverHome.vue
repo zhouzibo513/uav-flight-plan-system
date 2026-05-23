@@ -162,12 +162,12 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { onMounted, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   Odometer, DocumentChecked, Warning, Tickets, Connection, User, SwitchButton, 
-  Bell
+  Bell, Clock, CircleCheck, TrendCharts
 } from '@element-plus/icons-vue'
 import ApproverDashboard from './components/ApproverDashboard.vue'
 import PendingPlansPage from './components/PendingPlansPage.vue'
@@ -175,6 +175,7 @@ import RiskAssessmentPage from './components/RiskAssessmentPage.vue'
 import AuditHistoryPage from './components/AuditHistoryPage.vue'
 import FlowTrackingPage from './components/FlowTrackingPage.vue'
 import ApproverProfile from './components/ApproverProfile.vue'
+import { getApproverDashboard } from '@/api/approver'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
@@ -190,36 +191,36 @@ const menuTitles = {
 
 const currentTitle = computed(() => menuTitles[activeMenu.value])
 
-const stats = [
+const stats = ref([
   { 
     title: '待审批计划', 
-    value: '0', 
+    value: '0',
     desc: '等待当前账号处理',
-    icon: 'Clock',
+    icon: Clock,
     gradient: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
   },
   { 
     title: '今日已处理', 
     value: '0', 
     desc: '通过、驳回或退回补充',
-    icon: 'CircleCheck',
+    icon: CircleCheck,
     gradient: 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
   },
   { 
-    title: '风险预警', 
+    title: '累计计划', 
     value: '0', 
-    desc: '高风险待审批计划',
-    icon: 'Warning',
+    desc: '系统内飞行计划总数',
+    icon: Warning,
     gradient: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
   },
   { 
-    title: '时效预警', 
+    title: '平均审批耗时', 
     value: '0', 
-    desc: '超时或即将超时计划',
-    icon: 'TrendCharts',
+    desc: '单位：小时',
+    icon: TrendCharts,
     gradient: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)'
   }
-]
+])
 
 const pendingPlans = ref([
   { 
@@ -473,6 +474,48 @@ const passedCount = ref(1)
 const rejectedCount = ref(1)
 const returnedCount = ref(1)
 
+async function loadDashboard() {
+  try {
+    const data = await getApproverDashboard()
+
+    stats.value = [
+      {
+        title: '待审批计划',
+        value: String(data?.pendingReviews ?? data?.pending ?? 0),
+        desc: '等待当前账号处理',
+        icon: Clock,
+        gradient: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
+      },
+      {
+        title: '已通过计划',
+        value: String(data?.approved ?? 0),
+        desc: '审批通过的计划数量',
+        icon: CircleCheck,
+        gradient: 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+      },
+      {
+        title: '累计计划',
+        value: String(data?.totalPlans ?? 0),
+        desc: '系统内飞行计划总数',
+        icon: Warning,
+        gradient: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
+      },
+      {
+        title: '平均审批耗时',
+        value: String(data?.avgReviewTimeHours ?? 0),
+        desc: '单位：小时',
+        icon: TrendCharts,
+        gradient: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)'
+      }
+    ]
+
+    pendingCount.value = data?.pendingReviews ?? data?.pending ?? pendingCount.value
+    passedCount.value = data?.approved ?? passedCount.value
+  } catch (error) {
+    console.error(error)
+  }
+}
+
 const handleMenuSelect = (index) => {
   activeMenu.value = index
 }
@@ -499,10 +542,10 @@ const handleView = (row) => {
 
 const handleRefresh = () => {
   loading.value = true
-  setTimeout(() => {
+  loadDashboard().finally(() => {
     loading.value = false
     ElMessage.success('刷新成功')
-  }, 500)
+  })
 }
 
 const handleLogout = () => {
@@ -513,10 +556,16 @@ const handleLogout = () => {
   }).then(() => {
     localStorage.removeItem('uav_token')
     localStorage.removeItem('uav_role')
+    localStorage.removeItem('uav_user')
+    sessionStorage.removeItem('uav_session_login')
     ElMessage.success('已退出登录')
     router.push('/login')
   })
 }
+
+onMounted(() => {
+  loadDashboard()
+})
 </script>
 
 <style>

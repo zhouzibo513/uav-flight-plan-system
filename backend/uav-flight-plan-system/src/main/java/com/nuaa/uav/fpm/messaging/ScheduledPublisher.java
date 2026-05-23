@@ -2,6 +2,7 @@ package com.nuaa.uav.fpm.messaging;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -14,6 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 前端用 userId=5 登录后就能实时收到
  */
 @Component
+@ConditionalOnProperty(prefix = "app.scheduler", name = "enabled", havingValue = "true", matchIfMissing = false)
 public class ScheduledPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(ScheduledPublisher.class);
