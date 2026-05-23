@@ -1,4 +1,14 @@
+import { clearAuthState } from '@/utils/auth'
+
 const BASE_URL = '/api'
+
+function redirectToLogin() {
+  import('@/router').then(({ default: router }) => {
+    if (router.currentRoute.value.path !== '/login') {
+      router.replace('/login')
+    }
+  })
+}
 
 function buildUrl(url, params) {
   const searchParams = new URLSearchParams()
@@ -17,7 +27,7 @@ function buildUrl(url, params) {
 }
 
 export async function request(url, options = {}) {
-  const { params, data, headers = {}, ...rest } = options
+  const { params, data, headers = {}, skipAuthRedirect = false, ...rest } = options
   const token = localStorage.getItem('uav_token')
   const isFormData = data instanceof FormData
 
@@ -32,6 +42,11 @@ export async function request(url, options = {}) {
   })
 
   if (!response.ok) {
+    if (response.status === 401 && !skipAuthRedirect) {
+      clearAuthState()
+      redirectToLogin()
+    }
+
     let message = `请求失败：${response.status}`
 
     try {
@@ -47,11 +62,9 @@ export async function request(url, options = {}) {
   const result = await response.json()
 
   if (result.code !== 200) {
-    if (result.code === 401) {
-      localStorage.removeItem('uav_token')
-      localStorage.removeItem('uav_role')
-      localStorage.removeItem('uav_user')
-      sessionStorage.removeItem('uav_session_login')
+    if (result.code === 401 && !skipAuthRedirect) {
+      clearAuthState()
+      redirectToLogin()
     }
 
     const message = result.message || '系统错误'

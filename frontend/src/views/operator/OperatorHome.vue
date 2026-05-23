@@ -85,7 +85,7 @@
           </el-popover>
           <el-dropdown @command="handleHeaderCommand">
             <span class="user-info">
-              <el-avatar :size="32" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+              <el-avatar :size="32" :src="profile.avatarUrl || defaultAvatarUrl" />
               <span class="username">操作人员</span>
             </span>
             <template #dropdown>
@@ -160,6 +160,7 @@
           @change-password="handleChangePassword"
           @create-uav="handleCreateUav"
           @unbind-uav="handleUnbindUav"
+          @upload-avatar="handleUploadAvatar"
         />
       </el-main>
     </el-container>
@@ -216,10 +217,13 @@ import {
 import { getMyNotifications, getUnreadCount, markNotificationRead } from '@/api/notification'
 import { changePassword } from '@/api/auth'
 import { getUserById, updateMyProfile } from '@/api/user'
+import { getAvatar, uploadAvatar } from '@/api/avatar'
+import { clearAuthState } from '@/utils/auth'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
 const pageSize = 10
+const defaultAvatarUrl = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
 
 const menuTitles = {
   dashboard: '工作台',
@@ -299,7 +303,8 @@ const profile = ref({
   phone: '',
   email: '',
   department: '飞行计划管理',
-  role: '操作人员'
+  role: '操作人员',
+  avatarUrl: ''
 })
 
 const profileStats = ref({
@@ -419,13 +424,15 @@ async function loadProfile() {
     if (!savedUser?.userId) return
 
     const data = await getUserById(savedUser.userId)
+    const avatarData = await getAvatar(savedUser.userId).catch(() => null)
     profile.value = {
       username: data?.username || savedUser.username || '',
       realName: data?.realName || '',
       phone: data?.phone || '',
       email: data?.email || '',
       department: profile.value.department,
-      role: '操作人员'
+      role: '操作人员',
+      avatarUrl: avatarData?.avatarUrl || data?.avatar || ''
     }
   } catch (error) {
     console.error(error)
@@ -502,10 +509,7 @@ const handleLogout = () => {
     cancelButtonText: '取消',
     type: 'warning'
   }).then(() => {
-    localStorage.removeItem('uav_token')
-    localStorage.removeItem('uav_role')
-    localStorage.removeItem('uav_user')
-    sessionStorage.removeItem('uav_session_login')
+    clearAuthState()
     notificationSource?.close()
     notificationSource = null
     ElMessage.success('已退出登录')
@@ -721,6 +725,25 @@ const handleUnbindUav = async (row) => {
   } catch (error) {
     console.error(error)
     ElMessage.error(error.message || '无人机解绑失败')
+  }
+}
+
+const handleUploadAvatar = async (file) => {
+  const rawUser = localStorage.getItem('uav_user')
+
+  try {
+    const savedUser = rawUser ? JSON.parse(rawUser) : null
+    if (!savedUser?.userId) {
+      ElMessage.warning('当前用户信息缺少用户ID，无法上传头像')
+      return
+    }
+
+    const data = await uploadAvatar(savedUser.userId, file)
+    profile.value.avatarUrl = data?.avatarUrl || ''
+    ElMessage.success('头像上传成功')
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '头像上传失败')
   }
 }
 

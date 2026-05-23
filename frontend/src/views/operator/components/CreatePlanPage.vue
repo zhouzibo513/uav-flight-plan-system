@@ -232,9 +232,10 @@ const initMap = async () => {
       zoomControl: true
     }).setView([32.0603, 118.7969], 11)
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+      subdomains: ['1', '2', '3', '4'],
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors'
+      attribution: '&copy; 高德地图'
     }).addTo(mapInstance)
 
     mapInstance.on('click', (event) => {

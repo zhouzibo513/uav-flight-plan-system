@@ -6,6 +6,7 @@ import OperatorHome from '../views/operator/OperatorHome.vue'
 import ApproverHome from '../views/approver/ApproverHome.vue'
 import MonitorHome from '../views/monitor/MonitorHome.vue'
 import AdminHome from '../views/admin/AdminHome.vue'
+import { clearAuthState, getRoleHomePath, getStoredAuth } from '../utils/auth'
 
 const routes = [
   {
@@ -47,6 +48,10 @@ const routes = [
     name: 'AdminHome',
     component: AdminHome,
     meta: { requiresAuth: true, role: 'admin' }
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/login'
   }
 ]
 
@@ -55,29 +60,32 @@ const router = createRouter({
   routes
 })
 
-// 路由守卫：模拟登录状态检查
 router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('uav_token')
-  const role = localStorage.getItem('uav_role')
+  const { token, role } = getStoredAuth()
+  const publicPaths = ['/login', '/register']
 
-  if (to.meta.requiresAuth) {
-    if (!token || !role) {
-      // 未登录，跳转到登录页
-      next({ path: '/login', query: { redirect: to.fullPath } })
-    } else if (to.meta.role && role !== to.meta.role && role !== 'admin') {
-      // 角色不匹配（管理员可访问所有），重定向到其对应首页
-      next(`/${role}/home`)
-    } else {
-      next()
-    }
-  } else {
-    // 已登录用户访问登录/注册页，重定向到其首页
-    if (token && (to.path === '/login' || to.path === '/register')) {
-      next(`/${role}/home`)
-    } else {
-      next()
-    }
+  if (to.path === '/') {
+    next('/login')
+    return
   }
+
+  if (publicPaths.includes(to.path)) {
+    next()
+    return
+  }
+
+  if (to.meta.requiresAuth && (!token || !role)) {
+    clearAuthState()
+    next('/login')
+    return
+  }
+
+  if (to.meta.requiresAuth && role && to.meta.role && to.meta.role !== role) {
+    next(getRoleHomePath(role))
+    return
+  }
+
+  next()
 })
 
 export default router

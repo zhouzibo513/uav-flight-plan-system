@@ -68,7 +68,7 @@
           </el-popover>
           <el-dropdown @command="handleDropdownCommand">
             <span class="user-info">
-              <el-avatar :size="32" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+              <el-avatar :size="32" :src="profile.avatarUrl || defaultAvatarUrl" />
               <span class="username">监控人员</span>
             </span>
             <template #dropdown>
@@ -119,6 +119,7 @@
           v-show="activeMenu === 'profile'"
           :profile="profile"
           @update-profile="handleUpdateProfile"
+          @upload-avatar="handleUploadAvatar"
         />
       </el-main>
     </el-container>
@@ -139,8 +140,11 @@ import RealTimeMonitor from './components/RealTimeMonitor.vue'
 import AlertRecordCenter from './components/AlertRecordCenter.vue'
 import MonitorHistory from './components/MonitorHistory.vue'
 import MonitorProfile from './components/MonitorProfile.vue'
+import { clearAuthState } from '@/utils/auth'
+import { getAvatar, uploadAvatar } from '@/api/avatar'
 
 const router = useRouter()
+const defaultAvatarUrl = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
 const realTimeMonitorRef = ref(null)
 const alertRecordRef = ref(null)
 
@@ -236,7 +240,7 @@ const profile = reactive({
   email: 'monitor@uav.com',
   department: '飞行监控部',
   role: '监控人员',
-  avatar: ''
+  avatarUrl: ''
 })
 
 // 获取告警类型样式
@@ -301,6 +305,44 @@ const handleUpdateProfile = (data) => {
   ElMessage.success('个人资料更新成功')
 }
 
+const getCurrentUserId = () => {
+  try {
+    return JSON.parse(localStorage.getItem('uav_user') || '{}')?.userId
+  } catch {
+    return null
+  }
+}
+
+const loadAvatar = async () => {
+  const userId = getCurrentUserId()
+  if (!userId) return
+
+  try {
+    const data = await getAvatar(userId)
+    profile.avatarUrl = data?.avatarUrl || ''
+  } catch (error) {
+    console.error(error)
+    profile.avatarUrl = ''
+  }
+}
+
+const handleUploadAvatar = async (file) => {
+  const userId = getCurrentUserId()
+  if (!userId) {
+    ElMessage.warning('当前用户信息缺少用户ID，无法上传头像')
+    return
+  }
+
+  try {
+    const data = await uploadAvatar(userId, file)
+    profile.avatarUrl = data?.avatarUrl || ''
+    ElMessage.success('头像上传成功')
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '头像上传失败')
+  }
+}
+
 // 退出登录
 const handleLogout = () => {
   ElMessageBox.confirm('确定要退出登录吗？', '提示', {
@@ -308,14 +350,15 @@ const handleLogout = () => {
     cancelButtonText: '取消',
     type: 'warning'
   }).then(() => {
-    localStorage.removeItem('uav_token')
-    localStorage.removeItem('uav_role')
+    clearAuthState()
     ElMessage.success('已退出登录')
     router.push('/login')
   })
 }
 
-onMounted(() => {})
+onMounted(() => {
+  loadAvatar()
+})
 </script>
 
 <style>

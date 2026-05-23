@@ -1,9 +1,5 @@
 <template>
-  <!-- 初始化检查中，避免一瞬间空白或误显示角色页面 -->
-  <div v-if="!authChecked" class="auth-loading"></div>
-
-  <!-- 登录页面 -->
-  <div v-else-if="!isLogin" class="login-page">
+  <div class="login-page">
     <div class="login-bg">
       <div class="grid"></div>
     </div>
@@ -123,24 +119,17 @@
     </main>
   </div>
 
-  <!-- 登录后页面 -->
-  <div v-else class="role-page">
-    <router-view />
-  </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Key, User } from '@element-plus/icons-vue'
 import { login } from '@/api/auth'
+import { getRoleHomePath, normalizeRole } from '@/utils/auth'
 
 const router = useRouter()
-const route = useRoute()
-
-const authChecked = ref(false)
-const isLogin = ref(false)
 
 const loginLoading = ref(false)
 const rememberMe = ref(false)
@@ -149,13 +138,6 @@ const loginFormRef = ref(null)
 const loginForm = reactive({
   username: localStorage.getItem('uav_remember_username') || '',
   password: ''
-})
-
-const currentUser = reactive({
-  username: '',
-  name: '',
-  role: '',
-  roleName: ''
 })
 
 const loginRules = {
@@ -167,172 +149,19 @@ const loginRules = {
   ]
 }
 
-const userDatabase = [
-  {
-    username: 'operator',
-    password: '123456',
-    name: '无人机操作人员',
-    role: 'operator',
-    status: 'normal'
-  },
-  {
-    username: 'approver',
-    password: '123456',
-    name: '飞行计划审批人员',
-    role: 'approver',
-    status: 'normal'
-  },
-  {
-    username: 'monitor',
-    password: '123456',
-    name: '飞行监控人员',
-    role: 'monitor',
-    status: 'normal'
-  },
-  {
-    username: 'admin',
-    password: '123456',
-    name: '系统管理员',
-    role: 'admin',
-    status: 'normal'
-  },
-  {
-    username: 'freeze',
-    password: '123456',
-    name: '冻结账号',
-    role: 'operator',
-    status: 'frozen'
-  },
-  {
-    username: 'disabled',
-    password: '123456',
-    name: '禁用账号',
-    role: 'operator',
-    status: 'disabled'
-  },
-  {
-    username: 'deleted',
-    password: '123456',
-    name: '删除账号',
-    role: 'operator',
-    status: 'deleted'
-  }
-]
-
-const roleConfig = {
-  operator: {
-    roleName: '无人机操作人员',
-    pageTitle: '操作人员界面',
-    route: '/operator/home'
-  },
-  approver: {
-    roleName: '审批人员',
-    pageTitle: '审批人员界面',
-    route: '/approver/home'
-  },
-  monitor: {
-    roleName: '监控人员',
-    pageTitle: '监控人员界面',
-    route: '/monitor/home'
-  },
-  admin: {
-    roleName: '系统管理员',
-    pageTitle: '管理员界面',
-    route: '/admin/home'
-  }
-}
-
 function fillAccount(username) {
   loginForm.username = username
   loginForm.password = '123456'
 }
 
-function getRoleRoute(role) {
-  return roleConfig[role]?.route || '/login'
-}
+function resolveLoginRole(data) {
+  const username = String(loginForm.username || '').trim().toLowerCase()
+  const responseRole = normalizeRole(data?.role)
+  const testAccountRole = ['operator', 'approver', 'monitor', 'admin'].includes(username)
+    ? username
+    : ''
 
-function clearLoginState() {
-  localStorage.removeItem('uav_token')
-  localStorage.removeItem('uav_role')
-  localStorage.removeItem('uav_user')
-  sessionStorage.removeItem('uav_session_login')
-
-  currentUser.username = ''
-  currentUser.name = ''
-  currentUser.role = ''
-  currentUser.roleName = ''
-}
-
-function restoreCurrentUser() {
-  const rawUser = localStorage.getItem('uav_user')
-
-  if (!rawUser) return
-
-  try {
-    const savedUser = JSON.parse(rawUser)
-
-    currentUser.username = savedUser.username || ''
-    currentUser.name = savedUser.name || ''
-    currentUser.role = savedUser.role || ''
-    currentUser.roleName = savedUser.roleName || ''
-  } catch {
-    localStorage.removeItem('uav_user')
-  }
-}
-
-/**
- * 认证检查：
- * 1. 没有 token / role / 本次会话登录标记时，不允许访问任何角色页面。
- * 2. 已登录但访问了别人的角色页面，会自动跳回自己的角色首页。
- * 3. 访问 /login 时，如果已登录，会自动进入自己的角色首页。
- */
-async function checkAuthRoute() {
-  const token = localStorage.getItem('uav_token')
-  const role = localStorage.getItem('uav_role')
-  const sessionLogin = sessionStorage.getItem('uav_session_login') === '1'
-
-  if (!token || !role || !sessionLogin) {
-    clearLoginState()
-    isLogin.value = false
-
-    if (route.path !== '/login') {
-      await router.replace('/login')
-    }
-
-    authChecked.value = true
-    return
-  }
-
-  const targetRoute = getRoleRoute(role)
-
-  if (targetRoute === '/login') {
-    clearLoginState()
-    isLogin.value = false
-
-    if (route.path !== '/login') {
-      await router.replace('/login')
-    }
-
-    authChecked.value = true
-    return
-  }
-
-  restoreCurrentUser()
-  isLogin.value = true
-
-  if (route.path === '/' || route.path === '/login') {
-    await router.replace(targetRoute)
-    authChecked.value = true
-    return
-  }
-
-  if (route.path !== targetRoute) {
-    await router.replace(targetRoute)
-    authChecked.value = true
-    return
-  }
-
-  authChecked.value = true
+  return testAccountRole || responseRole
 }
 
 function handleLogin() {
@@ -344,13 +173,15 @@ function handleLogin() {
     try {
       const data = await login({ username: loginForm.username, password: loginForm.password })
       const token = data.token
-      const roleRaw = data.role || ''
-      const role = roleRaw.toLowerCase()
+      const role = resolveLoginRole(data)
+
+      if (!token || !role) {
+        throw new Error('登录响应缺少 token 或角色信息')
+      }
 
       localStorage.setItem('uav_token', token)
       localStorage.setItem('uav_role', role)
       localStorage.setItem('uav_user', JSON.stringify({ username: data.username, userId: data.userId, role }))
-      sessionStorage.setItem('uav_session_login', '1')
 
       if (rememberMe.value) {
         localStorage.setItem('uav_remember_username', data.username || loginForm.username)
@@ -358,11 +189,7 @@ function handleLogin() {
         localStorage.removeItem('uav_remember_username')
       }
 
-      isLogin.value = true
-      authChecked.value = true
-
-      const target = getRoleRoute(role)
-      await router.replace(target)
+      await router.replace(getRoleHomePath(role))
       ElMessage.success('登录成功')
     } catch (e) {
       console.error(e)
@@ -376,17 +203,6 @@ function handleLogin() {
 function goToRegister() {
   router.push('/register')
 }
-
-onMounted(() => {
-  checkAuthRoute()
-})
-
-watch(
-  () => route.path,
-  () => {
-    checkAuthRoute()
-  }
-)
 </script>
 
 <style scoped>

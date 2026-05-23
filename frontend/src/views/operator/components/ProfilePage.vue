@@ -6,8 +6,13 @@
         <div class="profile-user">
           <div class="profile-avatar-wrapper">
             <div class="profile-avatar">
-              <span>UAV</span>
+              <img v-if="avatarUrl" :src="avatarUrl" alt="用户头像" @error="handleAvatarError">
+              <span v-else>{{ avatarLabel }}</span>
             </div>
+            <input ref="avatarInputRef" class="avatar-file-input" type="file" accept="image/*" @change="handleAvatarSelected">
+            <button class="avatar-upload-btn" type="button" title="上传头像" @click="avatarInputRef?.click()">
+              <el-icon><Upload /></el-icon>
+            </button>
             <div class="avatar-badge"></div>
           </div>
           <div class="profile-title">
@@ -506,7 +511,7 @@ import { ref, reactive, watch, computed } from 'vue'
 import { 
   Edit, Setting, CircleCheck, User, OfficeBuilding, Document, 
   TrendCharts, VideoCamera, UserFilled, Avatar, Phone, Message, 
-  Star, Lock, Key, Plus, Delete, Cpu, Monitor, Medal, CreditCard
+  Star, Lock, Key, Plus, Delete, Cpu, Monitor, Medal, CreditCard, Upload
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
@@ -525,12 +530,33 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['edit', 'change-password', 'create-uav', 'unbind-uav'])
+const emit = defineEmits(['edit', 'change-password', 'create-uav', 'unbind-uav', 'upload-avatar'])
+const avatarLoadFailed = ref(false)
+const avatarInputRef = ref(null)
 
 const avatarLabel = computed(() => {
   const name = (props.profile.realName || props.profile.username || 'UAV').trim()
   return name ? name.slice(0, 2).toUpperCase() : 'UAV'
 })
+
+const avatarUrl = computed(() => (avatarLoadFailed.value ? '' : props.profile.avatarUrl || ''))
+
+const handleAvatarError = () => {
+  avatarLoadFailed.value = true
+}
+
+const handleAvatarSelected = (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    ElMessage.warning('请选择图片文件')
+    return
+  }
+
+  emit('upload-avatar', file)
+}
 
 const profileCompletion = computed(() => {
   const fields = [props.profile.username, props.profile.realName, props.profile.phone, props.profile.email, props.profile.department, props.profile.role]
@@ -647,6 +673,13 @@ function closeUavDialog() {
 watch(showEditDialog, (val) => {
   if (val) initEditForm()
 })
+
+watch(
+  () => props.profile.avatarUrl,
+  () => {
+    avatarLoadFailed.value = false
+  }
+)
 
 defineExpose({
   closePasswordDialog,

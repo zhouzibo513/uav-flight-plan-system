@@ -6,8 +6,13 @@
         <div class="profile-user">
           <div class="profile-avatar-wrapper">
             <div class="profile-avatar">
-              <span>APV</span>
+              <img v-if="displayAvatarUrl" :src="displayAvatarUrl" alt="用户头像" @error="handleAvatarError">
+              <span v-else>{{ avatarLabel }}</span>
             </div>
+            <input ref="avatarInputRef" class="avatar-file-input" type="file" accept="image/*" @change="handleAvatarSelected">
+            <button class="avatar-upload-btn" type="button" title="上传头像" @click="avatarInputRef?.click()">
+              <el-icon><Upload /></el-icon>
+            </button>
             <div class="avatar-badge"></div>
           </div>
           <div class="profile-title">
@@ -307,14 +312,23 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { 
   Edit, Setting, CircleCheck, User, OfficeBuilding, 
   DocumentChecked, CircleCheckFilled, TrendCharts, Connection,
   UserFilled, Avatar, Phone, Message, Star, Lock, Check,
-  Warning, Select as SelectIcon, Key
+  Warning, Select as SelectIcon, Key, Upload
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+
+const props = defineProps({
+  avatarUrl: {
+    type: String,
+    default: ''
+  }
+})
+
+const emit = defineEmits(['upload-avatar'])
 
 const profile = ref({
   username: 'approver',
@@ -335,6 +349,39 @@ const profileStats = ref({
 const showEditDialog = ref(false)
 const showSettingsDialog = ref(false)
 const showPasswordDialog = ref(false)
+const avatarInputRef = ref(null)
+const avatarLoadFailed = ref(false)
+
+const avatarLabel = computed(() => {
+  const name = (profile.value.realName || profile.value.username || 'APV').trim()
+  return name.length >= 2 ? name.slice(0, 2) : name.toUpperCase()
+})
+
+const displayAvatarUrl = computed(() => (avatarLoadFailed.value ? '' : props.avatarUrl || ''))
+
+const handleAvatarError = () => {
+  avatarLoadFailed.value = true
+}
+
+const handleAvatarSelected = (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    ElMessage.warning('请选择图片文件')
+    return
+  }
+
+  emit('upload-avatar', file)
+}
+
+watch(
+  () => props.avatarUrl,
+  () => {
+    avatarLoadFailed.value = false
+  }
+)
 </script>
 
 <style scoped>

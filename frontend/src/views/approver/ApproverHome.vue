@@ -72,7 +72,7 @@
           </el-popover>
           <el-dropdown @command="handleDropdownCommand">
             <span class="user-info">
-              <el-avatar :size="32" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+              <el-avatar :size="32" :src="avatarUrl || defaultAvatarUrl" />
               <span class="username">审批人员</span>
             </span>
             <template #dropdown>
@@ -150,7 +150,11 @@
         />
 
         <!-- 个人中心 -->
-        <approver-profile v-else-if="activeMenu === 'profile'" />
+        <approver-profile
+          v-else-if="activeMenu === 'profile'"
+          :avatar-url="avatarUrl"
+          @upload-avatar="handleUploadAvatar"
+        />
 
         <!-- 其他页面占位 -->
         <el-card v-else class="content-box">
@@ -176,9 +180,13 @@ import AuditHistoryPage from './components/AuditHistoryPage.vue'
 import FlowTrackingPage from './components/FlowTrackingPage.vue'
 import ApproverProfile from './components/ApproverProfile.vue'
 import { getApproverDashboard } from '@/api/approver'
+import { clearAuthState } from '@/utils/auth'
+import { getAvatar, uploadAvatar } from '@/api/avatar'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
+const defaultAvatarUrl = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
+const avatarUrl = ref('')
 
 const menuTitles = {
   dashboard: '工作台',
@@ -548,22 +556,58 @@ const handleRefresh = () => {
   })
 }
 
+const getCurrentUserId = () => {
+  try {
+    return JSON.parse(localStorage.getItem('uav_user') || '{}')?.userId
+  } catch {
+    return null
+  }
+}
+
+const loadAvatar = async () => {
+  const userId = getCurrentUserId()
+  if (!userId) return
+
+  try {
+    const data = await getAvatar(userId)
+    avatarUrl.value = data?.avatarUrl || ''
+  } catch (error) {
+    console.error(error)
+    avatarUrl.value = ''
+  }
+}
+
+const handleUploadAvatar = async (file) => {
+  const userId = getCurrentUserId()
+  if (!userId) {
+    ElMessage.warning('当前用户信息缺少用户ID，无法上传头像')
+    return
+  }
+
+  try {
+    const data = await uploadAvatar(userId, file)
+    avatarUrl.value = data?.avatarUrl || ''
+    ElMessage.success('头像上传成功')
+  } catch (error) {
+    console.error(error)
+    ElMessage.error(error.message || '头像上传失败')
+  }
+}
+
 const handleLogout = () => {
   ElMessageBox.confirm('确定要退出登录吗？', '提示', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
   }).then(() => {
-    localStorage.removeItem('uav_token')
-    localStorage.removeItem('uav_role')
-    localStorage.removeItem('uav_user')
-    sessionStorage.removeItem('uav_session_login')
+    clearAuthState()
     ElMessage.success('已退出登录')
     router.push('/login')
   })
 }
 
 onMounted(() => {
+  loadAvatar()
   loadDashboard()
 })
 </script>
