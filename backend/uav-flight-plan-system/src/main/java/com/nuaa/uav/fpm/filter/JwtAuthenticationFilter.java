@@ -60,6 +60,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         
+        // 如果仍然没有token，尝试从 Cookie 中读取（方便浏览器自动携带）
+        if (token == null) {
+            var cookies = request.getCookies();
+            if (cookies != null) {
+                for (jakarta.servlet.http.Cookie c : cookies) {
+                    if ("token".equals(c.getName()) || "Authorization".equalsIgnoreCase(c.getName())) {
+                        String v = c.getValue();
+                        if (v != null && !v.isBlank()) {
+                            // 支持存储完整的 Bearer 前缀或纯 token
+                            if (v.startsWith("Bearer ")) {
+                                token = v.substring(7);
+                            } else {
+                                token = v;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        
         if (token != null) {
             
             try {

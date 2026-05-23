@@ -69,11 +69,23 @@ public class AuthController {
     })
     @OperationLogRecord(operation = "USER_LOGIN")
     @PostMapping("/login")
-    public Result<LoginResponse> login(
+        public Result<LoginResponse> login(
             @Parameter(description = "登录信息", required = true)
-            @Valid @RequestBody LoginRequest request) {
-        LoginResponse response = userService.login(request);
-        return Result.ok(response);
+                        @Valid @RequestBody LoginRequest request,
+                        jakarta.servlet.http.HttpServletResponse httpServletResponse) {
+                LoginResponse response = userService.login(request);
+                // 在响应头中返回 Authorization，便于客户端快速拿到
+                if (response != null && response.getToken() != null) {
+                        String bearer = "Bearer " + response.getToken();
+                        httpServletResponse.setHeader("Authorization", bearer);
+                        // 同时设置一个非 HttpOnly 的 cookie，浏览器会自动携带，方便 Swagger UI 或页面请求
+                        jakarta.servlet.http.Cookie cookie = new jakarta.servlet.http.Cookie("token", response.getToken());
+                        cookie.setPath("/");
+                        cookie.setHttpOnly(false);
+                        cookie.setMaxAge(24 * 60 * 60); // 1天
+                        httpServletResponse.addCookie(cookie);
+                }
+                return Result.ok(response);
     }
 
     @Operation(summary = "用户登出", description = "注销当前Token，使Token失效")

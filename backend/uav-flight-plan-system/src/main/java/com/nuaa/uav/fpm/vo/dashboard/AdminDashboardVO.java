@@ -10,10 +10,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Schema(description = "管理员仪表盘视图对象")
 public class AdminDashboardVO {
-    private Integer totalPlans;
-    private Integer pending;
-    private Integer approved;
-    private Integer airspaceChecks;
+    private Integer totalUsers;
+    private Integer todayActive;
     private Integer systemAlerts;
-    private Integer activeUsers;
+    private Integer totalPlans;
 }

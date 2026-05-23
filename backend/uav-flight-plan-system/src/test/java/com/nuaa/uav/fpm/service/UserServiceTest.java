@@ -135,4 +135,40 @@ class UserServiceTest {
         verify(userMapper).countPageUsers("adm", "ADMIN", 1);
         verify(userMapper).findPageUsers("adm", "ADMIN", 1, 0L, 10);
     }
+
+    @Test
+    void freezeUser_shouldDisableNonAdminUserAndRevokeToken() {
+        User user = new User();
+        user.setUserId(30L);
+        user.setRoleCode("OPERATOR");
+        when(userMapper.findById(30L)).thenReturn(user);
+        when(userMapper.updateStatus(30L, 0)).thenReturn(1);
+
+        userService.freezeUser(30L);
+
+        verify(userMapper).updateStatus(30L, 0);
+        verify(tokenService).deleteToken(30L);
+    }
+
+    @Test
+    void freezeUser_shouldAllowAdminAccount() {
+        User user = new User();
+        user.setUserId(31L);
+        user.setRoleCode("ADMIN");
+        when(userMapper.findById(31L)).thenReturn(user);
+        when(userMapper.updateStatus(31L, 0)).thenReturn(1);
+
+        userService.freezeUser(31L);
+
+        verify(userMapper).updateStatus(31L, 0);
+        verify(tokenService).deleteToken(31L);
+    }
+
+    @Test
+    void freezeUser_shouldRejectUserIdOne() {
+        RuntimeException ex = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
+                () -> userService.freezeUser(1L));
+
+        assertEquals("系统管理员账号不能被冻结", ex.getMessage());
+    }
 }

@@ -34,11 +34,8 @@ public class SwaggerConfig {
                                 .url("https://www.apache.org/licenses/LICENSE-2.0.html")))
                 .servers(Arrays.asList(
                         new Server()
-                                .url("http://localhost:8080")
-                                .description("本地开发环境"),
-                        new Server()
-                                .url("https://api.uav-flight-plan.com")
-                                .description("生产环境")
+                                .url("/")
+                                .description("当前访问地址")
                 ))
                 // 添加JWT认证配置
                 .components(new Components()

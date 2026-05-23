@@ -71,6 +71,10 @@
         UPDATE user SET password = #{password}, update_time = NOW() WHERE user_id = #{userId}
     </update>
 
+    <update id="updateStatus">
+        UPDATE user SET status = #{status}, update_time = NOW() WHERE user_id = #{userId}
+    </update>
+
     <select id="countPageUsers" resultType="long">
         SELECT COUNT(1)
         FROM user u
