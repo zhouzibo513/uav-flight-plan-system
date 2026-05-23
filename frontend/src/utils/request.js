@@ -30,7 +30,6 @@ export async function request(url, options = {}) {
   const { params, data, headers = {}, skipAuthRedirect = false, ...rest } = options
   const token = localStorage.getItem('uav_token')
   const isFormData = data instanceof FormData
-
   const response = await fetch(buildUrl(url, params), {
     ...rest,
     headers: {
@@ -41,25 +40,34 @@ export async function request(url, options = {}) {
     body: data === undefined ? undefined : isFormData ? data : JSON.stringify(data)
   })
 
+  const parseResponseBody = async () => {
+    try {
+      return await response.json()
+    } catch {
+      return null
+    }
+  }
+
   if (!response.ok) {
+    const errorResult = await parseResponseBody()
+
     if (response.status === 401 && !skipAuthRedirect) {
       clearAuthState()
       redirectToLogin()
     }
 
-    let message = `请求失败：${response.status}`
-
-    try {
-      const errorResult = await response.json()
-      message = errorResult.message || message
-    } catch {
-      // Ignore non-JSON error responses.
-    }
-
-    throw new Error(message)
+    const message = errorResult?.message || `请求失败：${response.status}`
+    const error = new Error(message)
+    error.code = errorResult?.code || response.status
+    error.data = errorResult?.data
+    throw error
   }
 
-  const result = await response.json()
+  const result = await parseResponseBody()
+
+  if (!result) {
+    throw new Error('系统错误')
+  }
 
   if (result.code !== 200) {
     if (result.code === 401 && !skipAuthRedirect) {
@@ -68,7 +76,10 @@ export async function request(url, options = {}) {
     }
 
     const message = result.message || '系统错误'
-    throw new Error(message)
+    const error = new Error(message)
+    error.code = result.code
+    error.data = result.data
+    throw error
   }
 
   return result.data

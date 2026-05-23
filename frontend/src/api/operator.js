@@ -59,6 +59,12 @@ export function createUav(data) {
   })
 }
 
+export function getMyUavs() {
+  return request('/operator/uav/my', {
+    method: 'GET'
+  })
+}
+
 export function unbindUav(uavId) {
   return request('/operator/uav/unbind', {
     method: 'POST',

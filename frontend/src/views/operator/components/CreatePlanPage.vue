@@ -44,7 +44,19 @@
                 <el-input-number v-model="planForm.height" :min="1" :max="500" style="width: 100%" />
               </el-form-item>
               <el-form-item label="无人机ID">
-                <el-input v-model="planForm.uavId" placeholder="请输入无人机ID" />
+                <el-select
+                  v-model="planForm.uavId"
+                  placeholder="请选择已绑定无人机"
+                  style="width: 100%"
+                  :disabled="!uavOptions.length"
+                >
+                  <el-option
+                    v-for="item in uavOptions"
+                    :key="item.uavId"
+                    :label="`${item.uavId}: ${item.code || '-'}(${item.model || '-'})`"
+                    :value="item.uavId"
+                  />
+                </el-select>
               </el-form-item>
               <el-form-item label="计划时间">
                 <el-date-picker
@@ -131,6 +143,10 @@ const props = defineProps({
   planForm: {
     type: Object,
     default: () => ({})
+  },
+  uavOptions: {
+    type: Array,
+    default: () => []
   }
 })
 

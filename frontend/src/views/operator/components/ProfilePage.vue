@@ -199,6 +199,14 @@
             </div>
           </template>
           <el-table :data="drones" stripe class="modern-table">
+            <el-table-column prop="uavId" label="无人机ID" width="120">
+              <template #default="{ row }">
+                <div class="table-cell-with-icon">
+                  <el-icon><document /></el-icon>
+                  <span>{{ row.uavId ?? '-' }}</span>
+                </div>
+              </template>
+            </el-table-column>
             <el-table-column prop="code" label="无人机编号" width="140">
               <template #default="{ row }">
                 <div class="table-cell-with-icon">

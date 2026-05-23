@@ -12,6 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 @Service
 public class UavService {
@@ -95,5 +98,51 @@ public class UavService {
         if (rows <= 0) {
             throw new RuntimeException("解除绑定失败（可能不存在绑定关系）");
         }
+    }
+
+    /**
+     * 列出当前用户绑定的无人机列表（如果用户为驾驶员）
+     * @param userId 当前登录用户ID
+     * @return 绑定的无人机列表（可能为空）
+     */
+    public List<Uav> listUavsBoundToUser(Long userId) {
+        if (userId == null) {
+            throw new RuntimeException("未登录");
+        }
+
+        Pilot pilot = pilotMapper.findByUserId(userId);
+        if (pilot == null) {
+            return Collections.emptyList();
+        }
+
+        var binds = uavPilotMapper.findByPilotId(pilot.getPilotId());
+        if (binds == null || binds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Uav> result = new ArrayList<>();
+        for (var bind : binds) {
+            Uav uav = uavMapper.findById(bind.getUavId());
+            if (uav != null) result.add(uav);
+        }
+        return result;
+    }
+
+    /**
+     * 检查给定用户是否绑定了指定的无人机
+     * @param userId 用户ID
+     * @param uavId 无人机ID
+     * @return 绑定返回 true，否则 false
+     */
+    public boolean isUavBoundToUser(Long userId, Long uavId) {
+        if (userId == null || uavId == null) return false;
+        Pilot pilot = pilotMapper.findByUserId(userId);
+        if (pilot == null) return false;
+        var binds = uavPilotMapper.findByPilotId(pilot.getPilotId());
+        if (binds == null || binds.isEmpty()) return false;
+        for (var b : binds) {
+            if (b.getUavId() != null && b.getUavId().equals(uavId)) return true;
+        }
+        return false;
     }
 }

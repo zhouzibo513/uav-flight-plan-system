@@ -4,6 +4,7 @@ import com.nuaa.uav.fpm.dto.CreateFlightPlanRequest;
 import com.nuaa.uav.fpm.dto.ValidateAirspaceResponse;
 import com.nuaa.uav.fpm.entity.FlightPlan;
 import com.nuaa.uav.fpm.entity.Pilot;
+import com.nuaa.uav.fpm.exception.PlanCreationException;
 import com.nuaa.uav.fpm.mapper.FlightPlanInsertMapper;
 import com.nuaa.uav.fpm.mapper.PilotMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,9 @@ public class FlightPlanService {
     @Autowired
     private NoFlyZoneService noFlyZoneService;
 
+    @Autowired
+    private UavService uavService;
+
     public Long createPlan(Long submitterId, CreateFlightPlanRequest req) {
         // 校验 status
         Integer status = req.getStatus();
@@ -42,6 +46,22 @@ public class FlightPlanService {
         ValidateAirspaceResponse airspaceResponse = null;
         boolean validationPassed = false;
         String rejectReason = null;
+
+        // 验证提交人是否已绑定该无人机（如果请求中指定了 uavId）
+        if (req.getUavId() != null) {
+            boolean bound = uavService.isUavBoundToUser(submitterId, req.getUavId());
+            if (!bound) {
+            throw new PlanCreationException(
+                422,
+                "当前用户未绑定指定无人机，无法为该无人机创建飞行计划",
+                java.util.Map.of(
+                    "reason", "UAV_NOT_BOUND",
+                    "uavId", req.getUavId(),
+                    "submitterId", submitterId
+                )
+            );
+            }
+        }
 
         if (flightAreaWkt == null || flightAreaWkt.isBlank()) {
             rejectReason = normalizeRejectReason("飞行区域不能为空");

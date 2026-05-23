@@ -113,6 +113,7 @@
         <CreatePlanPage
           v-show="activeMenu === 'create'"
           :plan-form="planForm"
+          :uav-options="boundDrones"
           @submit-plan="submitPlan"
           @save-draft="saveDraft"
         />
@@ -208,6 +209,7 @@ import {
   deletePlan,
   getDraftPlans,
   getMyPlans,
+  getMyUavs,
   getOperatorDashboard,
   getPlanDetail,
   revertPlanToDraft,
@@ -372,6 +374,19 @@ function mapRecentPlan(item) {
   }
 }
 
+function mapBoundUav(item) {
+  const statusValue = Number(item?.status)
+  const isEnabled = statusValue === 1
+
+  return {
+    uavId: item?.uavId,
+    code: item?.uavCode || item?.code || '-',
+    model: item?.model || '-',
+    status: isEnabled ? '可用' : '停用',
+    tag: isEnabled ? 'success' : 'info'
+  }
+}
+
 async function loadDashboard() {
   const data = await getOperatorDashboard()
 
@@ -439,9 +454,31 @@ async function loadProfile() {
   }
 }
 
+async function loadBoundDrones() {
+  const data = await getMyUavs()
+  boundDrones.value = (data || []).map(mapBoundUav)
+  profileStats.value.droneCount = boundDrones.value.length
+}
+
+function handlePlanCreateError(error) {
+  if (error?.data?.reason === 'UAV_NOT_BOUND' || String(error?.message || '').includes('未绑定指定无人机')) {
+    ElMessage.warning('当前选择的无人机未绑定到你的账号，请先到个人中心绑定后再创建计划')
+    activeMenu.value = 'profile'
+    currentTitle.value = '个人中心'
+    return
+  }
+
+  if (error?.data?.reason === 'ROLE_MISMATCH' || error?.code === 403) {
+    ElMessage.error('当前账号角色不符合操作人员权限，无法创建飞行计划')
+    return
+  }
+
+  ElMessage.error(error?.message || '飞行计划创建失败')
+}
+
 async function loadOperatorData() {
   try {
-    await Promise.all([loadDashboard(), loadMyPlans(), loadDraftPlans(), loadNotifications(), loadProfile()])
+    await Promise.all([loadDashboard(), loadMyPlans(), loadDraftPlans(), loadNotifications(), loadProfile(), loadBoundDrones()])
   } catch (error) {
     console.error(error)
   }
@@ -524,6 +561,13 @@ const submitPlan = async () => {
     return
   }
 
+  if (!boundDrones.value.length) {
+    ElMessage.warning('你还没有绑定无人机，请先到个人中心绑定后再创建计划')
+    activeMenu.value = 'profile'
+    currentTitle.value = '个人中心'
+    return
+  }
+
   try {
     await createOperatorPlan({
       planName: planForm.value.name,
@@ -544,6 +588,7 @@ const submitPlan = async () => {
     currentTitle.value = '我的计划'
   } catch (error) {
     console.error(error)
+    handlePlanCreateError(error)
   }
 }
 
@@ -551,6 +596,13 @@ const submitPlan = async () => {
 const saveDraft = async () => {
   if (!planForm.value.name || !planForm.value.type || !planForm.value.time?.length || !planForm.value.uavId) {
     ElMessage.warning('请填写计划名称、任务类型、计划时间和无人机ID')
+    return
+  }
+
+  if (!boundDrones.value.length) {
+    ElMessage.warning('你还没有绑定无人机，请先到个人中心绑定后再创建计划')
+    activeMenu.value = 'profile'
+    currentTitle.value = '个人中心'
     return
   }
 
@@ -572,6 +624,7 @@ const saveDraft = async () => {
     await loadOperatorData()
   } catch (error) {
     console.error(error)
+    handlePlanCreateError(error)
   }
 }
 
@@ -691,18 +744,8 @@ const handleChangePassword = async (formData) => {
 
 const handleCreateUav = async (formData) => {
   try {
-    const uavId = await createUav(formData)
-    boundDrones.value = [
-      ...boundDrones.value,
-      {
-        uavId,
-        code: formData.uavCode,
-        model: formData.model,
-        status: formData.status === 1 ? '可用' : '停用',
-        tag: formData.status === 1 ? 'success' : 'info'
-      }
-    ]
-    profileStats.value.droneCount = boundDrones.value.length
+    await createUav(formData)
+    await loadBoundDrones()
     profilePageRef.value?.closeUavDialog()
     ElMessage.success('无人机添加成功')
   } catch (error) {
@@ -719,8 +762,7 @@ const handleUnbindUav = async (row) => {
 
   try {
     await unbindUav(row.uavId)
-    boundDrones.value = boundDrones.value.filter((item) => item.uavId !== row.uavId)
-    profileStats.value.droneCount = boundDrones.value.length
+    await loadBoundDrones()
     ElMessage.success('无人机解绑成功')
   } catch (error) {
     console.error(error)

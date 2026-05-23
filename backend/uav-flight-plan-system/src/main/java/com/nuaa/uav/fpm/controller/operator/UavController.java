@@ -12,6 +12,8 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.nuaa.uav.fpm.entity.Uav;
+import java.util.List;
 
 @Tag(name = "操作员无人机接口", description = "操作员新增并绑定无人机")
 @RestController
@@ -81,5 +83,35 @@ public class UavController {
         String username = authentication.getName();
         var user = userMapper.findByUsername(username);
         return user != null ? user.getUserId() : null;
+    }
+
+    @Operation(summary = "查看当前操作员绑定的无人机", description = "仅操作员可查看自己绑定的无人机列表，包含基本信息")
+    @GetMapping("/my")
+    public Result<List<Uav>> myUavs(@org.springframework.security.core.annotation.AuthenticationPrincipal Object principal,
+                                    Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return Result.error(401, "未认证");
+        }
+
+        Long userId = resolveCurrentUserId(principal, authentication);
+        if (userId == null) return Result.error(401, "未认证");
+
+        String actualRole = null;
+        if (principal instanceof AuthenticatedUser au) {
+            actualRole = au.getRole();
+        }
+        if (actualRole == null) {
+            actualRole = userMapper.findRoleCodeByUserId(userId);
+        }
+        if (actualRole == null || !actualRole.equalsIgnoreCase("operator")) {
+            return Result.error(403, "角色不匹配");
+        }
+
+        try {
+            List<Uav> list = uavService.listUavsBoundToUser(userId);
+            return Result.ok(list);
+        } catch (RuntimeException ex) {
+            return Result.error(ex.getMessage());
+        }
     }
 }
