@@ -25,10 +25,10 @@
               </el-form-item>
               <el-form-item label="任务类型">
                 <el-select v-model="planForm.type" placeholder="请选择任务类型" style="width: 100%">
-                  <el-option label="电力巡检" value="电力巡检" />
-                  <el-option label="航拍测绘" value="航拍测绘" />
-                  <el-option label="物流配送" value="物流配送" />
-                  <el-option label="农业植保" value="农业植保" />
+                  <el-option label="测绘" value="测绘" />
+                  <el-option label="巡检" value="巡检" />
+                  <el-option label="物流" value="物流" />
+                  <el-option label="其它" value="其它" />
                 </el-select>
               </el-form-item>
               <el-form-item label="飞行区域">

@@ -12,6 +12,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.lang.NonNull;
+import com.nuaa.uav.fpm.security.AuthenticatedUser;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -29,22 +31,57 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private TokenService tokenService;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, 
-                                    HttpServletResponse response, 
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(@NonNull HttpServletRequest request,
+                                    @NonNull HttpServletResponse response,
+                                    @NonNull FilterChain filterChain) throws ServletException, IOException {
         
-        // 登录和注册接口不需要Token验证
+        // 仅登录和注册接口不需要Token验证，其他认证接口仍需要从JWT中恢复当前用户
         String uri = request.getRequestURI();
-        if (uri.startsWith("/api/auth/")) {
+        if (uri.equals("/api/auth/login") ||
+            uri.equals("/api/auth/register") ||
+            uri.startsWith("/swagger-ui") || 
+            uri.startsWith("/v3/api-docs") ||
+            uri.equals("/swagger-ui.html")) {
             filterChain.doFilter(request, response);
             return;
         }
         
         // 从请求头中获取Token
         String authHeader = request.getHeader("Authorization");
-        
+
+        String token = null;
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
+            token = authHeader.substring(7);
+        } else {
+            // EventSource 无法设置自定义头，允许从查询参数中获取 token（例如 /stream?token=...）
+            String paramToken = request.getParameter("token");
+            if (paramToken != null && !paramToken.isBlank()) {
+                token = paramToken;
+            }
+        }
+        
+        // 如果仍然没有token，尝试从 Cookie 中读取（方便浏览器自动携带）
+        if (token == null) {
+            var cookies = request.getCookies();
+            if (cookies != null) {
+                for (jakarta.servlet.http.Cookie c : cookies) {
+                    if ("token".equals(c.getName()) || "Authorization".equalsIgnoreCase(c.getName())) {
+                        String v = c.getValue();
+                        if (v != null && !v.isBlank()) {
+                            // 支持存储完整的 Bearer 前缀或纯 token
+                            if (v.startsWith("Bearer ")) {
+                                token = v.substring(7);
+                            } else {
+                                token = v;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        
+        if (token != null) {
             
             try {
                 // 验证Token
@@ -52,6 +89,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     // 从 Token中获取用户信息
                     Long userId = jwtUtil.getUserIdFromToken(token);
                     String username = jwtUtil.getUsernameFromToken(token);
+                    String role = jwtUtil.getRoleFromToken(token);
                                 
                     // 验证Redis中的Token是否匹配（防止Token被盗用）
                     if (!tokenService.isTokenValid(userId, token)) {
@@ -62,9 +100,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         return;
                     }
                                 
-                    // 创建认证对象
+                    // 创建认证对象，principal 包含 userId、username 和 role，方便控制器直接取出
+                    AuthenticatedUser principal = new AuthenticatedUser(userId, username, role);
                     UsernamePasswordAuthenticationToken authentication = 
-                        new UsernamePasswordAuthenticationToken(username, null, new ArrayList<>());
+                        new UsernamePasswordAuthenticationToken(principal, null, new ArrayList<>());
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                                 
                     // 设置到Security上下文

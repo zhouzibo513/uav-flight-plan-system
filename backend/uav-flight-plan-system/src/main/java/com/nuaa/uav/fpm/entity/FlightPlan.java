@@ -40,11 +40,12 @@ public class FlightPlan {
     
     @Schema(description = "驾驶员ID", example = "1")
     private Long pilotId;
+
     
-    @Schema(description = "提交人ID", example = "1")
-    private Long submitterId;
+    @Schema(description = "任务备注", example = "重点巡检电力塔、高压线区域")
+    private String taskRemark;
     
-    @Schema(description = "状态：0-草稿 1-待审批 2-通过 3-驳回 4-补充 5-同步 6-监控中 7-完成", example = "1")
+    @Schema(description = "状态：0-草稿 1-待审批 2-通过 3-驳回 4-飞行中 5-结束", example = "1")
     private Integer status;
     
     @Schema(description = "空域检查结果：0-通过 1-驳回 2-待审核", example = "0")

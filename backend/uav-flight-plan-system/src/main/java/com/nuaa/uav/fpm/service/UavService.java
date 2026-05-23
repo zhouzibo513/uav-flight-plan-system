@@ -1,0 +1,99 @@
+package com.nuaa.uav.fpm.service;
+
+import com.nuaa.uav.fpm.dto.CreateUavRequest;
+import com.nuaa.uav.fpm.entity.Pilot;
+import com.nuaa.uav.fpm.entity.Uav;
+import com.nuaa.uav.fpm.entity.UavPilot;
+import com.nuaa.uav.fpm.mapper.PilotMapper;
+import com.nuaa.uav.fpm.mapper.UavMapper;
+import com.nuaa.uav.fpm.mapper.UavPilotMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+@Service
+public class UavService {
+    @Autowired
+    private UavMapper uavMapper;
+
+    @Autowired
+    private UavPilotMapper uavPilotMapper;
+
+    @Autowired
+    private PilotMapper pilotMapper;
+
+    @Transactional
+    public Long createUavAndBindToCurrentUser(Long userId, CreateUavRequest request) {
+        if (userId == null) {
+            throw new RuntimeException("未登录");
+        }
+        if (request == null) {
+            throw new RuntimeException("请求不能为空");
+        }
+        if (request.getUavCode() == null || request.getUavCode().isBlank()) {
+            throw new RuntimeException("无人机编号不能为空");
+        }
+        if (request.getModel() == null || request.getModel().isBlank()) {
+            throw new RuntimeException("型号不能为空");
+        }
+
+        String uavCode = request.getUavCode().trim();
+        String model = request.getModel().trim();
+
+        Uav existing = uavMapper.findByCode(uavCode);
+        if (existing != null) {
+            throw new RuntimeException("无人机编号已存在");
+        }
+
+        Pilot pilot = pilotMapper.findByUserId(userId);
+        if (pilot == null) {
+            throw new RuntimeException("当前用户未绑定驾驶员档案，无法关联无人机");
+        }
+
+        Uav uav = new Uav();
+        uav.setUavCode(uavCode);
+        uav.setModel(model);
+        uav.setStatus(request.getStatus() != null ? request.getStatus() : 1);
+        uav.setLastInspectDate(request.getLastInspectDate());
+        uav.setCreateTime(LocalDateTime.now());
+
+        int uavRows = uavMapper.insert(uav);
+        if (uavRows <= 0 || uav.getUavId() == null) {
+            throw new RuntimeException("新增无人机失败");
+        }
+
+        UavPilot uavPilot = new UavPilot();
+        uavPilot.setUavId(uav.getUavId());
+        uavPilot.setPilotId(pilot.getPilotId());
+        uavPilot.setCreateTime(LocalDateTime.now());
+
+        int bindRows = uavPilotMapper.insert(uavPilot);
+        if (bindRows <= 0) {
+            throw new RuntimeException("绑定无人机失败");
+        }
+
+        return uav.getUavId();
+    }
+
+    @Transactional
+    public void unbindUavFromCurrentUser(Long userId, Long uavId) {
+        if (userId == null) {
+            throw new RuntimeException("未登录");
+        }
+        if (uavId == null) {
+            throw new RuntimeException("uavId 不能为空");
+        }
+
+        Pilot pilot = pilotMapper.findByUserId(userId);
+        if (pilot == null) {
+            throw new RuntimeException("当前用户未绑定驾驶员档案，无法解除绑定");
+        }
+
+        int rows = uavPilotMapper.deleteByUavIdAndPilotId(uavId, pilot.getPilotId());
+        if (rows <= 0) {
+            throw new RuntimeException("解除绑定失败（可能不存在绑定关系）");
+        }
+    }
+}

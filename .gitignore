@@ -4,7 +4,8 @@
 *.idea/
 # Log file
 *.log
-
+*.vscode/
+.vscode/settings.json
 # BlueJ files
 *.ctxt
 

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.UavPilotMapper">
+
+    <insert id="insert" parameterType="com.nuaa.uav.fpm.entity.UavPilot" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO uavpilot (
+            uav_id,
+            pilot_id,
+            create_time
+        ) VALUES (
+            #{uavId},
+            #{pilotId},
+            COALESCE(#{createTime}, NOW())
+        )
+    </insert>
+
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM uavpilot
+        WHERE id = #{id}
+    </delete>
+
+    <select id="findById" resultType="com.nuaa.uav.fpm.entity.UavPilot">
+        SELECT id, uav_id, pilot_id, create_time
+        FROM uavpilot
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+    <select id="findByUavId" resultType="com.nuaa.uav.fpm.entity.UavPilot">
+        SELECT id, uav_id, pilot_id, create_time
+        FROM uavpilot
+        WHERE uav_id = #{uavId}
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="findByPilotId" resultType="com.nuaa.uav.fpm.entity.UavPilot">
+        SELECT id, uav_id, pilot_id, create_time
+        FROM uavpilot
+        WHERE pilot_id = #{pilotId}
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <delete id="deleteByUavIdAndPilotId" parameterType="map">
+        DELETE FROM uavpilot
+        WHERE uav_id = #{uavId} AND pilot_id = #{pilotId}
+    </delete>
+
+</mapper>

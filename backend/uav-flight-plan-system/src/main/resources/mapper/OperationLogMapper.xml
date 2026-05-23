@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.OperationLogMapper">
+
+    <insert id="insert" parameterType="com.nuaa.uav.fpm.entity.OperationLog" useGeneratedKeys="true" keyProperty="logId">
+        INSERT INTO operation_log (
+            user_id,
+            operation,
+            method,
+            params,
+            ip,
+            result,
+            duration_ms,
+            create_time
+        ) VALUES (
+            #{userId},
+            #{operation},
+            #{method},
+            #{params},
+            #{ip},
+            #{result},
+            #{durationMs},
+            #{createTime}
+        )
+    </insert>
+
+    <select id="countPageLogs" resultType="long" parameterType="map">
+        SELECT COUNT(1)
+        FROM operation_log ol
+        LEFT JOIN user u ON ol.user_id = u.user_id
+        <where>
+            <if test="operation != null and operation != ''">
+                AND ol.operation = #{operation}
+            </if>
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+        </where>
+    </select>
+
+    <select id="findPageLogs" resultType="com.nuaa.uav.fpm.dto.OperationLogPageItem" parameterType="map">
+        SELECT
+            ol.log_id as logId,
+            ol.user_id as userId,
+            u.username as username,
+            ol.operation as operation,
+            ol.method as method,
+            ol.params as params,
+            ol.ip as ip,
+            ol.result as result,
+            ol.duration_ms as durationMs,
+            ol.create_time as createTime
+        FROM operation_log ol
+        LEFT JOIN user u ON ol.user_id = u.user_id
+        <where>
+            <if test="operation != null and operation != ''">
+                AND ol.operation = #{operation}
+            </if>
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+        </where>
+        ORDER BY ol.create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+</mapper>

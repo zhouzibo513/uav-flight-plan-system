@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.PilotMapper">
+
+    <insert id="insert" parameterType="com.nuaa.uav.fpm.entity.Pilot" useGeneratedKeys="true" keyProperty="pilotId">
+        INSERT INTO pilot (
+            pilot_name,
+            license_no,
+            phone,
+            user_id,
+            total_plan_count,
+            pending_count,
+            approved_count,
+            airspace_check_count
+        ) VALUES (
+            #{pilotName},
+            #{licenseNo},
+            #{phone},
+            #{userId},
+            COALESCE(#{totalPlanCount}, 0),
+            COALESCE(#{pendingCount}, 0),
+            COALESCE(#{approvedCount}, 0),
+            COALESCE(#{airspaceCheckCount}, 0)
+        )
+    </insert>
+
+    <select id="findByUserId" resultType="com.nuaa.uav.fpm.entity.Pilot">
+        SELECT pilot_id, pilot_name, license_no, phone, user_id,
+               total_plan_count, pending_count, approved_count, airspace_check_count
+        FROM pilot
+        WHERE user_id = #{userId}
+        LIMIT 1
+    </select>
+
+    <update id="incrementCounts">
+        UPDATE pilot
+        SET total_plan_count = total_plan_count + #{totalDelta},
+            pending_count = pending_count + #{pendingDelta},
+            approved_count = approved_count + #{approvedDelta},
+            airspace_check_count = airspace_check_count + #{airspaceDelta}
+        WHERE pilot_id = #{pilotId}
+    </update>
+
+</mapper>
