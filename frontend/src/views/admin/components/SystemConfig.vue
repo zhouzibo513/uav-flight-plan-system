@@ -5,9 +5,9 @@
       <el-col :xs="24" :md="8">
         <el-card class="config-nav-card" shadow="hover">
           <div class="config-nav">
-            <div 
-              v-for="group in configGroups" 
-              :key="group.key" 
+            <div
+              v-for="group in configGroups"
+              :key="group.key"
               class="config-nav-item"
               :class="{ active: activeGroup === group.key }"
               @click="activeGroup = group.key"
@@ -38,13 +38,13 @@
                   <div class="header-title">{{ currentGroup?.desc }}</div>
                 </div>
               </div>
-              <el-button type="primary" @click="saveConfig">
+              <el-button type="primary" :loading="saving" @click="saveConfig">
                 <el-icon><Check /></el-icon>
                 保存配置
               </el-button>
             </div>
           </template>
-          
+
           <!-- 系统参数配置 -->
           <div v-if="activeGroup === 'system'" class="config-form">
             <div class="config-section">
@@ -108,7 +108,7 @@
                     <span style="margin-left: 12px">{{ alertConfig.lowBattery }}%</span>
                   </el-form-item>
                   <el-form-item label="紧急电量阈值">
-                    <el-slider v-model="alertConfig.criticalBattery" :min="5" :max="alertConfig.lowBattery - 5" :step="5" />
+                    <el-slider v-model="alertConfig.criticalBattery" :min="5" :max="50" :step="5" />
                     <span style="margin-left: 12px">{{ alertConfig.criticalBattery }}%</span>
                     <div style="color: #94a3b8; font-size: 12px;">低于此阈值触发紧急告警</div>
                   </el-form-item>
@@ -220,32 +220,18 @@
               <div class="section-title">手动操作</div>
               <div class="section-content">
                 <div class="action-buttons">
-                  <el-button type="primary" @click="manualBackup">
+                  <el-button type="primary" :loading="backingUp" @click="manualBackup">
                     <el-icon><Download /></el-icon>
                     立即备份
                   </el-button>
-                  <el-button type="warning" @click="manualRestore">
+                  <el-button type="warning" :loading="restoring" @click="manualRestore">
                     <el-icon><Refresh /></el-icon>
                     数据恢复
                   </el-button>
-                  <el-button type="danger" plain @click="clearCache">
+                  <el-button type="danger" plain :loading="clearing" @click="clearCache">
                     <el-icon><Delete /></el-icon>
                     清理缓存
                   </el-button>
-                </div>
-                <div class="backup-info">
-                  <div class="info-item">
-                    <span class="label">最近备份：</span>
-                    <span class="value">2024-05-19 02:00:00</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="label">备份文件：</span>
-                    <span class="value">backup_20240519_020000.sql.gz</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="label">文件大小：</span>
-                    <span class="value">156 MB</span>
-                  </div>
                 </div>
               </div>
             </div>
@@ -257,11 +243,17 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Setting, Bell, Download, Refresh, Delete } from '@element-plus/icons-vue'
+import { getSystemConfig, saveSystemConfig, backupData, restoreData, clearSystemCache } from '@/api/admin'
 
 const emit = defineEmits(['config-updated'])
+
+const saving = ref(false)
+const backingUp = ref(false)
+const restoring = ref(false)
+const clearing = ref(false)
 
 const activeGroup = ref('system')
 
@@ -275,7 +267,7 @@ const currentGroup = computed(() => configGroups.find(g => g.key === activeGroup
 
 // 系统配置
 const systemConfig = reactive({
-  systemName: '无人机飞行计划管理系统',
+  systemName: '',
   dateFormat: 'YYYY-MM-DD',
   timeFormat: '24h',
   dataRetention: 180,
@@ -309,38 +301,112 @@ const backupConfig = reactive({
   backupPath: '/data/backup/'
 })
 
+// 加载配置
+const loadConfig = async () => {
+  try {
+    const data = await getSystemConfig()
+    if (data) {
+      if (data.system) {
+        Object.assign(systemConfig, data.system)
+      }
+      if (data.alert) {
+        Object.assign(alertConfig, data.alert)
+      }
+      if (data.backup) {
+        const bk = { ...data.backup }
+        if (bk.backupTime) {
+          const parts = bk.backupTime.split(':')
+          bk.backupTime = new Date()
+          bk.backupTime.setHours(parseInt(parts[0]), parseInt(parts[1]), 0, 0)
+        }
+        Object.assign(backupConfig, bk)
+      }
+    }
+  } catch (e) {
+    console.error('加载系统配置失败:', e)
+  }
+}
+
 // 保存配置
-const saveConfig = () => {
-  ElMessage.success('配置已保存')
-  emit('config-updated')
+const saveConfig = async () => {
+  saving.value = true
+  try {
+    const bundle = {
+      system: { ...systemConfig },
+      alert: { ...alertConfig },
+      backup: {
+        ...backupConfig,
+        backupTime: backupConfig.backupTime
+          ? `${String(backupConfig.backupTime.getHours()).padStart(2, '0')}:${String(backupConfig.backupTime.getMinutes()).padStart(2, '0')}`
+          : '02:00'
+      }
+    }
+    await saveSystemConfig(bundle)
+    ElMessage.success('配置已保存')
+    emit('config-updated')
+  } catch (e) {
+    ElMessage.error(e.message || '保存配置失败')
+  } finally {
+    saving.value = false
+  }
 }
 
 // 手动备份
-const manualBackup = () => {
-  ElMessage.success('数据备份任务已启动')
+const manualBackup = async () => {
+  backingUp.value = true
+  try {
+    const record = await backupData()
+    ElMessage.success(`数据备份完成 (ID: ${record?.backupId || ''})`)
+  } catch (e) {
+    ElMessage.error(e.message || '备份失败')
+  } finally {
+    backingUp.value = false
+  }
 }
 
 // 手动恢复
 const manualRestore = () => {
-  ElMessageBox.confirm('数据恢复将覆盖当前数据，请确认已备份重要数据！', '确认恢复', {
+  ElMessageBox.prompt('请输入要恢复的备份ID', '数据恢复', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
+    inputPlaceholder: '请输入备份ID',
+    inputValidator: (val) => val ? true : '请输入备份ID',
     type: 'warning'
-  }).then(() => {
-    ElMessage.success('数据恢复任务已启动')
+  }).then(async ({ value }) => {
+    restoring.value = true
+    try {
+      const record = await restoreData(parseInt(value))
+      ElMessage.success(`数据恢复完成 (备份ID: ${record?.backupId || value})`)
+    } catch (e) {
+      ElMessage.error(e.message || '恢复失败')
+    } finally {
+      restoring.value = false
+    }
   })
 }
 
 // 清理缓存
-const clearCache = () => {
+const clearCache = async () => {
   ElMessageBox.confirm('清理缓存可能影响系统性能，确认继续？', '确认清理', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
-    ElMessage.success('缓存清理完成')
+  }).then(async () => {
+    clearing.value = true
+    try {
+      await clearSystemCache()
+      ElMessage.success('缓存清理完成')
+    } catch (e) {
+      ElMessage.error(e.message || '清理失败')
+    } finally {
+      clearing.value = false
+    }
   })
 }
+
+onMounted(() => {
+  loadConfig()
+})
 </script>
 
 <style scoped>
@@ -531,35 +597,6 @@ const clearCache = () => {
   gap: 6px;
 }
 
-/* 备份信息 */
-.backup-info {
-  background: #f8fafc;
-  border-radius: 12px;
-  padding: 16px;
-  margin-top: 16px;
-}
-
-.info-item {
-  display: flex;
-  margin-bottom: 8px;
-}
-
-.info-item:last-child {
-  margin-bottom: 0;
-}
-
-.info-item .label {
-  width: 100px;
-  color: #64748b;
-  font-size: 13px;
-}
-
-.info-item .value {
-  color: #1e293b;
-  font-size: 13px;
-  font-weight: 500;
-}
-
 /* 响应式 */
 @media (max-width: 768px) {
   .card-header {
@@ -567,18 +604,9 @@ const clearCache = () => {
     align-items: flex-start;
     gap: 12px;
   }
-  
+
   .action-buttons {
     flex-direction: column;
-  }
-  
-  .info-item {
-    flex-direction: column;
-  }
-  
-  .info-item .label {
-    width: auto;
-    margin-bottom: 4px;
   }
 }
 </style>

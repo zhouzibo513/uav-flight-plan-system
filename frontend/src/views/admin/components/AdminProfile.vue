@@ -67,57 +67,7 @@
       </div>
     </el-card>
 
-    <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stats-section">
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card stat-card-1">
-          <div class="stat-icon">
-            <el-icon><User /></el-icon>
-          </div>
-          <div class="stat-content">
-            <span class="stat-label">管理系统</span>
-            <strong class="stat-value">4</strong>
-            <p class="stat-desc">监控的系统模块数</p>
-          </div>
-        </div>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card stat-card-2">
-          <div class="stat-icon">
-            <el-icon><UserFilled /></el-icon>
-          </div>
-          <div class="stat-content">
-            <span class="stat-label">管理用户</span>
-            <strong class="stat-value">{{ stats.userCount || 42 }}</strong>
-            <p class="stat-desc">系统注册用户总数</p>
-          </div>
-        </div>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card stat-card-3">
-          <div class="stat-icon">
-            <el-icon><Lock /></el-icon>
-          </div>
-          <div class="stat-content">
-            <span class="stat-label">角色数量</span>
-            <strong class="stat-value">{{ stats.roleCount || 4 }}</strong>
-            <p class="stat-desc">系统角色种类</p>
-          </div>
-        </div>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card stat-card-4">
-          <div class="stat-icon">
-            <el-icon><TrendCharts /></el-icon>
-          </div>
-          <div class="stat-content">
-            <span class="stat-label">系统评分</span>
-            <strong class="stat-value">{{ stats.systemScore || 98 }}</strong>
-            <p class="stat-desc">系统健康评分</p>
-          </div>
-        </div>
-      </el-col>
-    </el-row>
+    
 
     <!-- 个人资料表单 -->
     <div class="profile-grid">
@@ -338,21 +288,13 @@ import { ElMessage } from 'element-plus'
 import { Edit, Setting, CircleCheck, User, OfficeBuilding, UserFilled, Lock, TrendCharts, Avatar, Phone, Message, Star, Key, Upload } from '@element-plus/icons-vue'
 
 const props = defineProps({
-  profile: { type: Object, default: () => ({}) }
+  profile: { type: Object, default: () => ({}) },
+  stats: { type: Object, default: () => ({}) }
 })
 
 const emit = defineEmits(['update-profile', 'upload-avatar'])
 const avatarInputRef = ref(null)
 const avatarLoadFailed = ref(false)
-
-// 统计数据
-const stats = ref({
-  adminDuration: 156,
-  operationCount: 1256,
-  userCount: 42,
-  roleCount: 4,
-  systemScore: 98
-})
 
 // 弹窗控制
 const showEditDialog = ref(false)

@@ -9,7 +9,7 @@
           <p>UAV Flight Plan System</p>
         </div>
       </div>
-      
+
       <el-menu
         :default-active="activeMenu"
         class="side-menu"
@@ -26,6 +26,10 @@
         <el-menu-item index="roles">
           <el-icon><Lock /></el-icon>
           <span>角色权限</span>
+        </el-menu-item>
+        <el-menu-item index="noFlyZone">
+          <el-icon><MapLocation /></el-icon>
+          <span>禁飞区管理</span>
         </el-menu-item>
         <el-menu-item index="logs">
           <el-icon><Document /></el-icon>
@@ -61,19 +65,30 @@
         <div class="header-right">
           <el-popover placement="bottom" width="300" trigger="click">
             <template #reference>
-              <el-badge is-dot class="notification-icon">
+              <el-badge :value="unreadNoticeCount" :hidden="unreadNoticeCount === 0" class="notification-icon">
                 <el-icon :size="20" style="cursor: pointer"><bell /></el-icon>
               </el-badge>
             </template>
             <div class="notification-content">
               <h4>消息通知</h4>
-              <el-empty description="暂无新消息" :image-size="60" />
+              <el-empty v-if="recentNotices.length === 0" description="暂无新消息" :image-size="60" />
+              <div v-else class="notice-list">
+                <div v-for="notice in recentNotices" :key="notice.id" class="notice-item" :class="{ unread: !notice.isRead }">
+                  <div class="notice-icon" :class="getNoticeIconClass(notice.type)">
+                    <el-icon><component :is="notice.icon" /></el-icon>
+                  </div>
+                  <div class="notice-content">
+                    <span>{{ notice.title }}</span>
+                    <span class="notice-time">{{ notice.time }}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </el-popover>
           <el-dropdown @command="handleDropdownCommand">
             <span class="user-info">
               <el-avatar :size="32" :src="profile.avatarUrl || defaultAvatarUrl" />
-              <span class="username">管理员</span>
+              <span class="username">{{ profile.realName || '管理员' }}</span>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
@@ -93,6 +108,8 @@
           :system-status="systemStatus"
           :recent-operations="recentOperations"
           @view-all-logs="activeMenu = 'logs'"
+          @backup="handleBackup"
+          @clear-cache="handleClearCache"
         />
 
         <!-- 用户管理 -->
@@ -105,6 +122,12 @@
         <RoleManagement
           v-show="activeMenu === 'roles'"
           ref="roleManagementRef"
+        />
+
+        <!-- 禁飞区管理 -->
+        <NoFlyZoneManagement
+          v-show="activeMenu === 'noFlyZone'"
+          ref="noFlyZoneRef"
         />
 
         <!-- 操作日志 -->
@@ -124,6 +147,7 @@
         <AdminProfile
           v-show="activeMenu === 'profile'"
           :profile="profile"
+          :stats="profileStats"
           @update-profile="handleUpdateProfile"
           @upload-avatar="handleUploadAvatar"
         />
@@ -136,26 +160,34 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { 
-  Odometer, UserFilled, Lock, Document, Setting, SwitchButton, 
-  Promotion, Bell, TrendCharts, Monitor, User, Warning, CircleCheck
+import {
+  Odometer, UserFilled, Lock, Document, Setting, SwitchButton,
+  Promotion, Bell, TrendCharts, Monitor, User, Warning, CircleCheck,
+  MapLocation
 } from '@element-plus/icons-vue'
 
 import AdminDashboard from './components/AdminDashboard.vue'
 import UserManagement from './components/UserManagement.vue'
 import RoleManagement from './components/RoleManagement.vue'
+import NoFlyZoneManagement from './components/NoFlyZoneManagement.vue'
 import OperationLog from './components/OperationLog.vue'
 import SystemConfig from './components/SystemConfig.vue'
 import AdminProfile from './components/AdminProfile.vue'
 import { clearAuthState } from '@/utils/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
 import { logout } from '@/api/auth'
+import { getUserById, updateMyProfile } from '@/api/user'
+import {
+  getAdminDashboardStats, getSystemStatus, getOperationLogList,
+  backupData, clearSystemCache
+} from '@/api/admin'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
 const defaultAvatarUrl = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
 const userManagementRef = ref(null)
 const roleManagementRef = ref(null)
+const noFlyZoneRef = ref(null)
 const operationLogRef = ref(null)
 const systemConfigRef = ref(null)
 
@@ -163,6 +195,7 @@ const menuTitles = {
   dashboard: '系统概览',
   users: '用户管理',
   roles: '角色权限',
+  noFlyZone: '禁飞区管理',
   logs: '操作日志',
   config: '系统设置',
   profile: '个人中心'
@@ -171,47 +204,43 @@ const menuTitles = {
 const currentTitle = computed(() => menuTitles[activeMenu.value] || '系统概览')
 
 // 统计数据
-const dashboardStats = ref([
-  { title: '总用户数', value: 42, icon: 'UserFilled', color: '#3b82f6', desc: '系统注册用户总数' },
-  { title: '今日活跃', value: 18, icon: 'Monitor', color: '#10b981', desc: '今日访问用户数' },
-  { title: '系统告警', value: 1, icon: 'Bell', color: '#ef4444', desc: '未处理的系统告警' },
-  { title: '累计计划', value: 1256, icon: 'TrendCharts', color: '#f59e0b', desc: '历史飞行计划总数' }
-])
+const dashboardStats = ref([])
+const rawDashboardData = ref(null)
 
-// 系统状态
-const systemStatus = ref({
-  serverStatus: '运行中',
-  dbStatus: '已连接',
-  redisStatus: '正常',
-  appVersion: 'v1.0.0',
-  lastBackup: '2024-05-19 02:00:00',
-  uptime: '15天 6小时'
+// 个人中心统计数据（从仪表盘 API 获取）
+const profileStats = computed(() => {
+  const d = rawDashboardData.value
+  if (!d) {
+    return { adminDuration: 0, operationCount: 0, userCount: 0, roleCount: 4, systemScore: 98 }
+  }
+  return {
+    adminDuration: d.adminDuration ?? 0,
+    operationCount: d.operationCount ?? 0,
+    userCount: d.totalUsers ?? 0,
+    roleCount: d.roleCount ?? 4,
+    systemScore: d.systemScore ?? 98
+  }
 })
 
+// 系统状态
+const systemStatus = ref({})
+
 // 最近操作记录
-const recentOperations = ref([
-  { id: 1, user: 'admin', action: '新增用户 operator', time: '2024-05-19 10:30:00', ip: '192.168.1.1' },
-  { id: 2, user: 'admin', action: '修改系统配置', time: '2024-05-19 09:15:00', ip: '192.168.1.1' },
-  { id: 3, user: 'operator', action: '提交飞行计划', time: '2024-05-19 08:45:00', ip: '192.168.1.5' }
-])
+const recentOperations = ref([])
 
 // 未读通知数量
-const unreadNoticeCount = ref(2)
+const unreadNoticeCount = ref(0)
 
 // 最近通知
-const recentNotices = ref([
-  { id: 1, title: '新用户注册申请待审核', type: 'user', icon: 'UserFilled', time: '2024-05-19 10:00:00', isRead: false },
-  { id: 2, title: '系统备份已完成', type: 'success', icon: 'CircleCheck', time: '2024-05-19 02:05:00', isRead: false },
-  { id: 3, title: '服务器负载预警', type: 'warning', icon: 'Warning', time: '2024-05-18 15:30:00', isRead: true }
-])
+const recentNotices = ref([])
 
 // 个人资料
 const profile = reactive({
-  username: 'admin',
-  realName: '系统管理员',
-  phone: '13812345678',
-  email: 'admin@uav.com',
-  department: '系统管理部',
+  username: '',
+  realName: '',
+  phone: '',
+  email: '',
+  department: '',
   role: '管理员',
   avatarUrl: ''
 })
@@ -240,9 +269,75 @@ const handleDropdownCommand = (command) => {
   }
 }
 
-// 前往通知页面
-const goToNotices = () => {
-  ElMessage.info('通知功能开发中')
+// 加载仪表盘数据
+const loadDashboard = async () => {
+  try {
+    const data = await getAdminDashboardStats()
+    rawDashboardData.value = data
+    dashboardStats.value = [
+      { title: '总用户数', value: data.totalUsers ?? 0, icon: 'UserFilled', color: '#3b82f6', desc: '系统注册用户总数' },
+      { title: '今日活跃', value: data.todayActive ?? 0, icon: 'Monitor', color: '#10b981', desc: '今日访问用户数' },
+      { title: '系统告警', value: data.systemAlerts ?? 0, icon: 'Bell', color: '#ef4444', desc: '未处理的系统告警' },
+      { title: '累计计划', value: data.totalPlans ?? 0, icon: 'TrendCharts', color: '#f59e0b', desc: '历史飞行计划总数' }
+    ]
+  } catch (e) {
+    console.error('加载仪表盘数据失败:', e)
+    rawDashboardData.value = null
+    dashboardStats.value = [
+      { title: '总用户数', value: 0, icon: 'UserFilled', color: '#3b82f6', desc: '系统注册用户总数' },
+      { title: '今日活跃', value: 0, icon: 'Monitor', color: '#10b981', desc: '今日访问用户数' },
+      { title: '系统告警', value: 0, icon: 'Bell', color: '#ef4444', desc: '未处理的系统告警' },
+      { title: '累计计划', value: 0, icon: 'TrendCharts', color: '#f59e0b', desc: '历史飞行计划总数' }
+    ]
+  }
+}
+
+// 加载系统状态
+const loadSystemStatus = async () => {
+  try {
+    const data = await getSystemStatus()
+    systemStatus.value = {
+      serverStatus: data.serverStatus || '未知',
+      dbStatus: data.dbConnection || '未知',
+      redisStatus: data.redisStatus || '未知',
+      appVersion: data.currentVersion || 'v1.0.0',
+      lastBackup: data.lastBackup || '暂无',
+      uptime: data.uptime || '未知',
+      cpuUsage: data.cpuUsage || '--',
+      memoryUsage: data.memoryUsage || '--'
+    }
+  } catch (e) {
+    console.error('加载系统状态失败:', e)
+    systemStatus.value = {
+      serverStatus: '未知',
+      dbStatus: '未知',
+      redisStatus: '未知',
+      appVersion: 'v1.0.0',
+      lastBackup: '暂无',
+      uptime: '未知',
+      cpuUsage: '--',
+      memoryUsage: '--'
+    }
+  }
+}
+
+// 加载操作日志
+const loadRecentOperations = async () => {
+  try {
+    const data = await getOperationLogList({ pageNum: 1, pageSize: 5 })
+    if (data?.records) {
+      recentOperations.value = data.records.map(log => ({
+        id: log.logId,
+        user: log.username,
+        action: log.operation,
+        time: log.createTime,
+        ip: log.ip
+      }))
+    }
+  } catch (e) {
+    console.error('加载操作日志失败:', e)
+    recentOperations.value = []
+  }
 }
 
 // 配置更新
@@ -250,10 +345,46 @@ const handleConfigUpdated = () => {
   ElMessage.success('系统配置已更新')
 }
 
+// 备份
+const handleBackup = async () => {
+  ElMessageBox.confirm('确定要立即备份数据吗？', '确认备份', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'info'
+  }).then(async () => {
+    try {
+      await backupData()
+      ElMessage.success('数据备份完成')
+      loadSystemStatus()
+    } catch (e) {
+      ElMessage.error(e.message || '数据备份失败')
+    }
+  })
+}
+
+// 清理缓存
+const handleClearCache = async () => {
+  try {
+    await clearSystemCache()
+    ElMessage.success('缓存清理完成')
+  } catch (e) {
+    ElMessage.error(e.message || '缓存清理失败')
+  }
+}
+
 // 更新个人资料
-const handleUpdateProfile = (data) => {
-  Object.assign(profile, data)
-  ElMessage.success('个人资料更新成功')
+const handleUpdateProfile = async (data) => {
+  try {
+    await updateMyProfile({
+      realName: data.realName,
+      phone: data.phone,
+      email: data.email
+    })
+    Object.assign(profile, data)
+    ElMessage.success('个人资料更新成功')
+  } catch (e) {
+    ElMessage.error(e.message || '更新失败')
+  }
 }
 
 const getCurrentUserId = () => {
@@ -294,6 +425,23 @@ const handleUploadAvatar = async (file) => {
   }
 }
 
+// 加载用户信息
+const loadUserProfile = async () => {
+  const userId = getCurrentUserId()
+  if (!userId) return
+
+  try {
+    const user = await getUserById(userId)
+    profile.username = user.username || ''
+    profile.realName = user.realName || ''
+    profile.phone = user.phone || ''
+    profile.email = user.email || ''
+    profile.role = user.roleCode === 'ADMIN' ? '管理员' : (user.roleName || '')
+  } catch (e) {
+    console.error('加载用户信息失败:', e)
+  }
+}
+
 // 退出登录
 const handleLogout = () => {
   ElMessageBox.confirm('确定要退出登录吗？', '提示', {
@@ -312,9 +460,13 @@ const handleLogout = () => {
   })
 }
 
-// 监听 AdminDashboard 发出的菜单切换事件
 onMounted(() => {
+  loadDashboard()
+  loadSystemStatus()
+  loadRecentOperations()
   loadAvatar()
+  loadUserProfile()
+
   window.addEventListener('admin-menu-change', (event) => {
     if (event.detail && event.detail.index) {
       activeMenu.value = event.detail.index

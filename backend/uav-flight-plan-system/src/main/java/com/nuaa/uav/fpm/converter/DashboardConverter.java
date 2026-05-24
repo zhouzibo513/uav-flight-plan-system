@@ -42,7 +42,16 @@ public final class DashboardConverter {
 
     public static AdminDashboardVO toAdminVO(AdminDashboard dto) {
         if (dto == null) return new AdminDashboardVO();
-        return new AdminDashboardVO(dto.getTotalUsers(), dto.getTodayActive(), dto.getSystemAlerts(), dto.getTotalPlans());
+        return new AdminDashboardVO(
+            dto.getTotalUsers(),
+            dto.getTodayActive(),
+            dto.getSystemAlerts(),
+            dto.getTotalPlans(),
+            dto.getOperationCount(),
+            dto.getRoleCount(),
+            dto.getSystemScore(),
+            dto.getAdminDuration()
+        );
     }
 
     public static MonitorDashboardVO toMonitorVO(MonitorDashboard dto) {

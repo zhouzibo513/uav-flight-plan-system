@@ -14,4 +14,8 @@ public class AdminDashboard {
     private Integer todayActive;
     private Integer systemAlerts;
     private Integer totalPlans;
+    private Long operationCount;
+    private Integer roleCount;
+    private Integer systemScore;
+    private Long adminDuration;
 }

@@ -224,7 +224,7 @@ const props = defineProps({
   recentOperations: { type: Array, default: () => [] }
 })
 
-const emit = defineEmits(['view-all-logs'])
+const emit = defineEmits(['view-all-logs', 'backup', 'clear-cache'])
 
 const goToUsers = () => {
   window.dispatchEvent(new CustomEvent('admin-menu-change', { detail: { index: 'users' } }))
@@ -243,7 +243,7 @@ const goToConfig = () => {
 }
 
 const handleBackup = () => {
-  ElMessage.success('正在执行数据备份...')
+  emit('backup')
 }
 
 const handleClearCache = () => {
@@ -252,7 +252,7 @@ const handleClearCache = () => {
     cancelButtonText: '取消',
     type: 'warning'
   }).then(() => {
-    ElMessage.success('缓存清理完成')
+    emit('clear-cache')
   })
 }
 </script>

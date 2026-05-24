@@ -4,26 +4,22 @@
     <el-card class="filter-card" shadow="never">
       <div class="filter-row">
         <el-form :inline="true" :model="filters" @submit.prevent>
-          <el-form-item label="时间范围">
-            <el-date-picker
-              v-model="filters.dateRange"
-              type="datetimerange"
-              range-separator="至"
-              start-placeholder="开始时间"
-              end-placeholder="结束时间"
-              value-format="YYYY-MM-DD HH:mm:ss"
-            />
-          </el-form-item>
           <el-form-item label="操作人">
-            <el-input v-model="filters.user" placeholder="请输入操作人" clearable style="width: 140px" />
+            <el-input v-model="filters.username" placeholder="请输入用户名" clearable style="width: 140px" @clear="searchLogs" />
           </el-form-item>
           <el-form-item label="操作类型">
-            <el-select v-model="filters.actionType" placeholder="全部类型" clearable style="width: 140px">
-              <el-option label="登录" value="login" />
-              <el-option label="创建计划" value="create_plan" />
-              <el-option label="审批" value="approve" />
-              <el-option label="用户管理" value="user_manage" />
-              <el-option label="系统配置" value="config" />
+            <el-select v-model="filters.operation" placeholder="全部类型" clearable style="width: 160px" @clear="searchLogs">
+              <el-option label="用户冻结" value="USER_FREEZE" />
+              <el-option label="系统配置更新" value="SYSTEM_CONFIG_UPDATE" />
+              <el-option label="缓存清理" value="CACHE_CLEAR" />
+              <el-option label="数据备份" value="DATA_BACKUP" />
+              <el-option label="数据恢复" value="DATA_RESTORE" />
+              <el-option label="创建禁飞区" value="NOFLYZONE_CREATE" />
+              <el-option label="更新禁飞区" value="NOFLYZONE_UPDATE" />
+              <el-option label="删除禁飞区" value="NOFLYZONE_DELETE" />
+              <el-option label="导入禁飞区" value="NOFLYZONE_IMPORT" />
+              <el-option label="用户资料修改" value="USER_UPDATE_PROFILE" />
+              <el-option label="角色分配" value="ROLE_ASSIGN" />
             </el-select>
           </el-form-item>
           <el-form-item>
@@ -35,10 +31,6 @@
               <el-icon><RefreshLeft /></el-icon>
               重置
             </el-button>
-            <el-button type="success" @click="exportLogs">
-              <el-icon><Download /></el-icon>
-              导出日志
-            </el-button>
           </el-form-item>
         </el-form>
       </div>
@@ -46,26 +38,30 @@
 
     <!-- 日志列表 -->
     <el-card class="log-list-card" shadow="never">
-      <el-table :data="filteredLogs" stripe v-loading="loading" class="log-table">
-        <el-table-column prop="time" label="操作时间" width="170" />
-        <el-table-column prop="user" label="操作人" width="120" />
-        <el-table-column prop="actionType" label="操作类型" width="120">
+      <el-table :data="logList" stripe v-loading="loading" class="log-table">
+        <el-table-column prop="createTime" label="操作时间" width="170" />
+        <el-table-column prop="username" label="操作人" width="120" />
+        <el-table-column prop="operation" label="操作类型" width="130">
           <template #default="{ row }">
-            <el-tag :type="getActionTagType(row.actionType)" size="small" effect="light">
-              {{ getActionText(row.actionType) }}
+            <el-tag :type="getActionTagType(row.operation)" size="small" effect="light">
+              {{ getActionText(row.operation) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="content" label="操作内容" min-width="250" show-overflow-tooltip />
+        <el-table-column label="操作内容" min-width="250" show-overflow-tooltip>
+          <template #default="{ row }">
+            {{ getActionText(row.operation) }}{{ row.params ? ' - ' + row.params : '' }}
+          </template>
+        </el-table-column>
         <el-table-column prop="ip" label="IP地址" width="140" />
         <el-table-column label="结果" width="80">
           <template #default="{ row }">
-            <el-tag :type="row.result === 'success' ? 'success' : 'danger'" size="small">
-              {{ row.result === 'success' ? '成功' : '失败' }}
+            <el-tag :type="row.result === 'SUCCESS' ? 'success' : 'danger'" size="small">
+              {{ row.result === 'SUCCESS' ? '成功' : '失败' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="duration" label="耗时(ms)" width="90" />
+        <el-table-column prop="durationMs" label="耗时(ms)" width="90" />
       </el-table>
 
       <div class="pagination-container">
@@ -86,15 +82,15 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search, RefreshLeft, Download } from '@element-plus/icons-vue'
+import { Search, RefreshLeft } from '@element-plus/icons-vue'
+import { getOperationLogList } from '@/api/admin'
 
 const loading = ref(false)
 
 // 筛选条件
 const filters = reactive({
-  dateRange: [],
-  user: '',
-  actionType: ''
+  username: '',
+  operation: ''
 })
 
 // 分页
@@ -104,95 +100,95 @@ const pagination = reactive({
   total: 0
 })
 
-// 所有日志数据
-const allLogs = ref([
-  { id: 1, time: '2024-05-19 10:30:00', user: 'admin', actionType: 'login', content: '用户登录系统', ip: '192.168.1.1', result: 'success', duration: 120 },
-  { id: 2, time: '2024-05-19 10:15:00', user: 'admin', actionType: 'user_manage', content: '新增用户 operator', ip: '192.168.1.1', result: 'success', duration: 85 },
-  { id: 3, time: '2024-05-19 09:30:00', user: 'operator', actionType: 'create_plan', content: '创建飞行计划 FP202405001', ip: '192.168.1.5', result: 'success', duration: 230 },
-  { id: 4, time: '2024-05-19 09:00:00', user: 'approver', actionType: 'approve', content: '审批通过计划 FP202405001', ip: '192.168.1.6', result: 'success', duration: 156 },
-  { id: 5, time: '2024-05-18 16:30:00', user: 'admin', actionType: 'config', content: '修改系统配置-告警阈值', ip: '192.168.1.1', result: 'success', duration: 98 },
-  { id: 6, time: '2024-05-18 14:20:00', user: 'operator', actionType: 'create_plan', content: '创建飞行计划 FP202405002', ip: '192.168.1.5', result: 'failure', duration: 45 }
-])
-
-const filteredLogs = ref([])
+const logList = ref([])
 
 // 操作类型映射
 const getActionText = (type) => {
-  const map = { login: '登录', create_plan: '创建计划', approve: '审批', user_manage: '用户管理', config: '系统配置' }
+  const map = {
+    USER_FREEZE: '用户冻结',
+    SYSTEM_CONFIG_UPDATE: '系统配置更新',
+    CACHE_CLEAR: '缓存清理',
+    DATA_BACKUP: '数据备份',
+    DATA_RESTORE: '数据恢复',
+    NOFLYZONE_CREATE: '创建禁飞区',
+    NOFLYZONE_UPDATE: '更新禁飞区',
+    NOFLYZONE_DELETE: '删除禁飞区',
+    NOFLYZONE_IMPORT: '导入禁飞区',
+    USER_UPDATE_PROFILE: '用户资料修改',
+    ROLE_ASSIGN: '角色分配'
+  }
   return map[type] || type
 }
 
 const getActionTagType = (type) => {
-  const map = { login: 'info', create_plan: 'primary', approve: 'success', user_manage: 'warning', config: 'info' }
+  const map = {
+    USER_FREEZE: 'warning',
+    SYSTEM_CONFIG_UPDATE: 'info',
+    CACHE_CLEAR: 'info',
+    DATA_BACKUP: 'primary',
+    DATA_RESTORE: 'danger',
+    NOFLYZONE_CREATE: 'success',
+    NOFLYZONE_UPDATE: 'warning',
+    NOFLYZONE_DELETE: 'danger',
+    NOFLYZONE_IMPORT: 'success',
+    USER_UPDATE_PROFILE: 'info',
+    ROLE_ASSIGN: 'warning'
+  }
   return map[type] || 'info'
 }
 
-// 执行筛选
-const applyFilter = () => {
-  let result = [...allLogs.value]
-  
-  if (filters.dateRange && filters.dateRange.length === 2) {
-    const startTime = new Date(filters.dateRange[0])
-    const endTime = new Date(filters.dateRange[1])
-    result = result.filter(item => {
-      const itemTime = new Date(item.time)
-      return itemTime >= startTime && itemTime <= endTime
-    })
-  }
-  
-  if (filters.user) {
-    result = result.filter(item => item.user.includes(filters.user))
-  }
-  
-  if (filters.actionType) {
-    result = result.filter(item => item.actionType === filters.actionType)
-  }
-  
-  return result
-}
-
-// 加载数据
-const loadLogs = () => {
+// 加载日志
+const loadLogs = async () => {
   loading.value = true
-  setTimeout(() => {
-    const filtered = applyFilter()
-    filteredLogs.value = filtered
-    pagination.total = filtered.length
+  try {
+    const params = {
+      pageNum: pagination.pageNum,
+      pageSize: pagination.pageSize
+    }
+    if (filters.operation) params.operation = filters.operation
+    if (filters.username) params.username = filters.username
+
+    const data = await getOperationLogList(params)
+    if (data) {
+      logList.value = data.records || []
+      pagination.total = data.total || 0
+    } else {
+      logList.value = []
+      pagination.total = 0
+    }
+  } catch (e) {
+    ElMessage.error(e.message || '加载操作日志失败')
+    logList.value = []
+    pagination.total = 0
+  } finally {
     loading.value = false
-  }, 300)
+  }
 }
 
 // 搜索
 const searchLogs = () => {
+  pagination.pageNum = 1
   loadLogs()
-  ElMessage.success(`查询完成，共找到 ${filteredLogs.value.length} 条记录`)
 }
 
 // 重置筛选
 const resetFilters = () => {
-  filters.dateRange = []
-  filters.user = ''
-  filters.actionType = ''
+  filters.operation = ''
+  filters.username = ''
+  pagination.pageNum = 1
   loadLogs()
-  ElMessage.success('已重置筛选条件')
-}
-
-// 导出日志
-const exportLogs = () => {
-  if (filteredLogs.value.length === 0) {
-    ElMessage.warning('暂无数据可导出')
-    return
-  }
-  ElMessage.success(`正在导出 ${filteredLogs.value.length} 条日志记录...`)
 }
 
 // 分页
 const handleSizeChange = (val) => {
   pagination.pageSize = val
+  pagination.pageNum = 1
+  loadLogs()
 }
 
 const handlePageChange = (val) => {
   pagination.pageNum = val
+  loadLogs()
 }
 
 onMounted(() => {
