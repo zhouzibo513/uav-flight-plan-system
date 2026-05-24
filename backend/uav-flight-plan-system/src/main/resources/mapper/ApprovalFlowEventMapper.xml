@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.ApprovalFlowEventMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="eventId">
+        INSERT INTO approval_flow_event (plan_id, step_code, step_name, action, result,
+                                         actor_id, actor_name, risk_level, risk_reason, remark,
+                                         created_time, sort_order)
+        VALUES (#{planId}, #{stepCode}, #{stepName}, #{action}, #{result},
+                #{actorId}, #{actorName}, #{riskLevel}, #{riskReason}, #{remark},
+                NOW(), #{sortOrder})
+    </insert>
+
+    <select id="findByPlanId" resultType="com.nuaa.uav.fpm.vo.approver.TimelineEventVO">
+        SELECT
+            DATE_FORMAT(created_time, '%Y-%m-%d %H:%i') AS time,
+            step_name AS title,
+            CASE
+                WHEN remark IS NOT NULL AND remark != '' THEN remark
+                ELSE COALESCE(risk_reason, step_name)
+            END AS description,
+            CASE result
+                WHEN '通过' THEN 'success'
+                WHEN '已完成' THEN 'success'
+                WHEN '待处理' THEN 'primary'
+                WHEN '驳回' THEN 'danger'
+                ELSE 'primary'
+            END AS type,
+            result AS status,
+            CASE result
+                WHEN '通过' THEN 'success'
+                WHEN '已完成' THEN 'success'
+                WHEN '待处理' THEN 'warning'
+                WHEN '驳回' THEN 'danger'
+                ELSE 'info'
+            END AS statusTag,
+            CASE WHEN result = '待处理' THEN TRUE ELSE FALSE END AS hollow
+        FROM approval_flow_event
+        WHERE plan_id = #{planId}
+        ORDER BY sort_order ASC, created_time ASC
+    </select>
+
+</mapper>

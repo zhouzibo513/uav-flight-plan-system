@@ -142,6 +142,7 @@ import MonitorHistory from './components/MonitorHistory.vue'
 import MonitorProfile from './components/MonitorProfile.vue'
 import { clearAuthState } from '@/utils/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
+import { logout } from '@/api/auth'
 
 const router = useRouter()
 const defaultAvatarUrl = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
@@ -349,7 +350,12 @@ const handleLogout = () => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
+  }).then(async () => {
+    try {
+      await logout()
+    } catch (e) {
+      console.warn('logout API failed', e)
+    }
     clearAuthState()
     ElMessage.success('已退出登录')
     router.push('/login')

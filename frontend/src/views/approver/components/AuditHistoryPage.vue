@@ -166,7 +166,7 @@ const props = defineProps({
   }
 })
 
-defineEmits(['refresh', 'view', 'detail'])
+defineEmits(['refresh', 'view', 'detail', 'search', 'reset', 'page-change'])
 
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -177,8 +177,12 @@ const filterForm = ref({
 })
 
 const handleSearch = () => {
-  // TODO: 实现搜索逻辑
-  console.log('搜索条件:', filterForm.value)
+  emit('search', {
+    search: filterForm.value.search || undefined,
+    result: filterForm.value.result || undefined,
+    pageNum: 1,
+    pageSize: pageSize.value
+  })
 }
 
 const handleReset = () => {
@@ -186,17 +190,17 @@ const handleReset = () => {
     search: '',
     result: ''
   }
-  // TODO: 实现重置逻辑
+  emit('reset')
 }
 
 const handleSizeChange = (val) => {
   pageSize.value = val
-  // TODO: 实现分页大小变更逻辑
+  emit('page-change', { pageNum: 1, pageSize: val })
 }
 
 const handleCurrentChange = (val) => {
   currentPage.value = val
-  // TODO: 实现页码变更逻辑
+  emit('page-change', { pageNum: val, pageSize: pageSize.value })
 }
 </script>
 

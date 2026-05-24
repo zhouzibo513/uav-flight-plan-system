@@ -121,12 +121,15 @@
         <!-- 我的计划 -->
         <MyPlansPage
           v-show="activeMenu === 'myPlans'"
+          :query-form="myPlansQuery"
           :plans="myPlans"
           :total="myPlansTotal"
           :page-num="myPlansPageNum"
           :page-size="pageSize"
           @view="viewPlan"
           @withdraw="withdrawPlan"
+          @search="handleMyPlansSearch"
+          @reset="handleMyPlansReset"
           @page-change="handleMyPlansPageChange"
         />
 
@@ -141,12 +144,15 @@
         <!-- 草稿箱 -->
         <DraftsPage
           v-show="activeMenu === 'drafts'"
+          :query-form="draftQuery"
           :drafts="draftPlans"
           :total="draftPlansTotal"
           :page-num="draftPlansPageNum"
           :page-size="pageSize"
           @edit="editDraft"
           @delete="deleteDraft"
+          @search="handleDraftsSearch"
+          @reset="handleDraftsReset"
           @page-change="handleDraftsPageChange"
         />
 
@@ -217,7 +223,7 @@ import {
   validateAirspace
 } from '@/api/operator'
 import { getMyNotifications, getUnreadCount, markNotificationRead } from '@/api/notification'
-import { changePassword } from '@/api/auth'
+import { changePassword, logout } from '@/api/auth'
 import { getUserById, updateMyProfile } from '@/api/user'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
 import { clearAuthState } from '@/utils/auth'
@@ -261,6 +267,18 @@ const recentPlans = ref([])
 const myPlans = ref([])
 const myPlansTotal = ref(0)
 const myPlansPageNum = ref(1)
+const myPlansQuery = ref({
+  planNo: '',
+  planName: '',
+  uavId: '',
+  status: ''
+})
+
+const draftQuery = ref({
+  planNo: '',
+  planName: '',
+  uavId: ''
+})
 
 const detailDialogVisible = ref(false)
 const planDetail = ref(null)
@@ -402,8 +420,23 @@ async function loadDashboard() {
   profileStats.value.approvalRate = data?.totalPlans ? Math.round(((data?.approved ?? 0) / data.totalPlans) * 100) : 0
 }
 
+function buildMyPlansQuery() {
+  const query = { pageNum: myPlansPageNum.value, pageSize }
+  const planNo = String(myPlansQuery.value.planNo || '').trim()
+  const planName = String(myPlansQuery.value.planName || '').trim()
+  const uavIdText = String(myPlansQuery.value.uavId || '').trim()
+  const statusValue = myPlansQuery.value.status
+
+  if (planNo) query.planNo = planNo
+  if (planName) query.planName = planName
+  if (uavIdText) query.uavId = Number(uavIdText)
+  if (statusValue !== '' && statusValue !== null && statusValue !== undefined) query.status = Number(statusValue)
+
+  return query
+}
+
 async function loadMyPlans() {
-  const data = await getMyPlans({ pageNum: myPlansPageNum.value, pageSize })
+  const data = await getMyPlans(buildMyPlansQuery())
   myPlans.value = (data?.records || []).map((item) => ({
     ...item,
     tag: item.tag || getStatusTag(item.status)
@@ -412,13 +445,41 @@ async function loadMyPlans() {
 }
 
 async function loadDraftPlans() {
-  const data = await getDraftPlans({ pageNum: draftPlansPageNum.value, pageSize })
+  const data = await getDraftPlans(buildDraftsQuery())
   draftPlans.value = (data?.records || []).map((item) => ({
     ...item,
     updateTime: item.updateTime || item.submitTime,
     tag: item.tag || getStatusTag(item.status)
   }))
   draftPlansTotal.value = Number(data?.total || 0)
+}
+
+function buildDraftsQuery() {
+  const query = { pageNum: draftPlansPageNum.value, pageSize }
+  const planNo = String(draftQuery.value.planNo || '').trim()
+  const planName = String(draftQuery.value.planName || '').trim()
+  const uavIdText = String(draftQuery.value.uavId || '').trim()
+
+  if (planNo) query.planNo = planNo
+  if (planName) query.planName = planName
+  if (uavIdText) query.uavId = Number(uavIdText)
+
+  return query
+}
+
+const handleDraftsSearch = async () => {
+  draftPlansPageNum.value = 1
+  await loadDraftPlans()
+}
+
+const handleDraftsReset = async () => {
+  draftQuery.value = {
+    planNo: '',
+    planName: '',
+    uavId: ''
+  }
+  draftPlansPageNum.value = 1
+  await loadDraftPlans()
 }
 
 async function loadNotifications() {
@@ -524,6 +585,22 @@ const handleMyPlansPageChange = (page) => {
   loadMyPlans()
 }
 
+const handleMyPlansSearch = async () => {
+  myPlansPageNum.value = 1
+  await loadMyPlans()
+}
+
+const handleMyPlansReset = async () => {
+  myPlansQuery.value = {
+    planNo: '',
+    planName: '',
+    uavId: '',
+    status: ''
+  }
+  myPlansPageNum.value = 1
+  await loadMyPlans()
+}
+
 const handleDraftsPageChange = (page) => {
   draftPlansPageNum.value = page
   loadDraftPlans()
@@ -545,10 +622,15 @@ const handleLogout = () => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
-    clearAuthState()
+  }).then(async () => {
+    try {
+      await logout()
+    } catch (e) {
+      console.warn('logout API failed', e)
+    }
     notificationSource?.close()
     notificationSource = null
+    clearAuthState()
     ElMessage.success('已退出登录')
     router.push('/login')
   })

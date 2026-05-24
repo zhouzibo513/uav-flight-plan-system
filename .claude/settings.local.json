@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir -p \"/d/mytemp/uav/uav-flight-plan-system/backend/uav-flight-plan-system/src/main/java/com/nuaa/uav/fpm/vo/approver/\")",
+      "Bash(mvn test *)",
+      "Bash(npx vite *)"
+    ],
+    "additionalDirectories": [
+      "D:\\mytemp\\uav\\uav-flight-plan-system\\backend\\uav-flight-plan-system\\src\\main\\java\\com\\nuaa\\uav\\fpm\\vo"
+    ]
+  }
+}

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.PlanAuditRecordMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="recordId">
+        INSERT INTO plan_audit_record (plan_id, auditor_id, action, opinion, create_time)
+        VALUES (#{planId}, #{auditorId}, #{action}, #{opinion}, NOW())
+    </insert>
+
+    <select id="countByAuditorId" resultType="long">
+        SELECT COUNT(1)
+        FROM plan_audit_record
+        WHERE auditor_id = #{auditorId}
+    </select>
+
+    <select id="countByAuditorIdAndAction" resultType="long">
+        SELECT COUNT(1)
+        FROM plan_audit_record
+        WHERE auditor_id = #{auditorId}
+          AND action = #{action}
+    </select>
+
+    <select id="findByAuditorId" resultType="com.nuaa.uav.fpm.vo.approver.AuditRecordVO">
+        SELECT
+            par.record_id AS recordId,
+            par.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            u.real_name AS submitter,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            DATE_FORMAT(par.create_time, '%Y-%m-%d %H:%i') AS auditTime,
+            CASE par.action WHEN 0 THEN '已通过' WHEN 1 THEN '已驳回' WHEN 2 THEN '已退回' ELSE '未知' END AS result,
+            CASE par.action WHEN 0 THEN 'success' WHEN 1 THEN 'danger' WHEN 2 THEN 'warning' ELSE 'info' END AS resultTag,
+            par.opinion AS remark
+        FROM plan_audit_record par
+        JOIN flight_plan fp ON fp.plan_id = par.plan_id
+        JOIN pilot p ON p.pilot_id = fp.pilot_id
+        JOIN user u ON u.user_id = p.user_id
+        WHERE par.auditor_id = #{auditorId}
+        <if test="search != null and search != ''">
+            AND (fp.plan_no LIKE CONCAT('%', #{search}, '%')
+                 OR u.real_name LIKE CONCAT('%', #{search}, '%')
+                 OR COALESCE(ST_AsText(fp.flight_area), '') LIKE CONCAT('%', #{search}, '%'))
+        </if>
+        <if test="action != null">
+            AND par.action = #{action}
+        </if>
+        ORDER BY par.create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByAuditorIdWithFilters" resultType="long">
+        SELECT COUNT(1)
+        FROM plan_audit_record par
+        JOIN flight_plan fp ON fp.plan_id = par.plan_id
+        JOIN pilot p ON p.pilot_id = fp.pilot_id
+        JOIN user u ON u.user_id = p.user_id
+        WHERE par.auditor_id = #{auditorId}
+        <if test="search != null and search != ''">
+            AND (fp.plan_no LIKE CONCAT('%', #{search}, '%')
+                 OR u.real_name LIKE CONCAT('%', #{search}, '%')
+                 OR COALESCE(ST_AsText(fp.flight_area), '') LIKE CONCAT('%', #{search}, '%'))
+        </if>
+        <if test="action != null">
+            AND par.action = #{action}
+        </if>
+    </select>
+
+</mapper>

@@ -283,3 +283,28 @@ CREATE TABLE `no_fly_zone` (
                                 KEY `idx_zone_status` (`status`),
                                 SPATIAL KEY `spatial_area` (`area`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='禁飞区表';
+
+-- =============================================
+-- 18.审批流程事件表 approval_flow_event
+-- =============================================
+CREATE TABLE `approval_flow_event` (
+  `event_id` bigint NOT NULL AUTO_INCREMENT COMMENT '流程事件ID',
+  `plan_id` bigint NOT NULL COMMENT '飞行计划ID',
+  `step_code` varchar(32) NOT NULL COMMENT '步骤编码：SUBMIT-提交, SYSTEM_CHECK-系统初审, RISK_ASSESS-风险研判, APPROVE-审批通过, REJECT-审批驳回, RETURN-退回补充',
+  `step_name` varchar(64) NOT NULL COMMENT '步骤名称',
+  `action` varchar(32) NOT NULL COMMENT '动作：提交、审核、驳回、退回、补充、完成',
+  `result` varchar(32) NOT NULL COMMENT '结果：通过、驳回、待处理、已完成',
+  `actor_id` bigint DEFAULT NULL COMMENT '执行人ID，系统动作可为空',
+  `actor_name` varchar(64) DEFAULT NULL COMMENT '执行人姓名或系统标识',
+  `risk_level` varchar(16) DEFAULT NULL COMMENT '风险等级：低风险、中风险、高风险',
+  `risk_reason` varchar(512) DEFAULT NULL COMMENT '风险原因或说明',
+  `remark` varchar(512) DEFAULT NULL COMMENT '补充说明',
+  `created_time` datetime NOT NULL COMMENT '事件发生时间',
+  `sort_order` int NOT NULL DEFAULT '0' COMMENT '同一计划内的事件排序值',
+  PRIMARY KEY (`event_id`),
+  KEY `idx_plan_time` (`plan_id`, `created_time`),
+  KEY `idx_plan_sort` (`plan_id`, `sort_order`),
+  CONSTRAINT `fk_approval_flow_event_plan`
+    FOREIGN KEY (`plan_id`) REFERENCES `flight_plan` (`plan_id`)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审批流程事件表';

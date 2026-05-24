@@ -39,17 +39,17 @@
         <div class="profile-summary-panel">
           <div class="summary-card summary-card-highlight">
             <span class="summary-label">待审批</span>
-            <strong class="summary-value">{{ profileStats.pending }}</strong>
+            <strong class="summary-value">{{ stats.pending }}</strong>
             <p>当前待处理计划数量。</p>
           </div>
           <div class="summary-card">
             <span class="summary-label">已处理</span>
-            <strong class="summary-value">{{ profileStats.completed }}</strong>
+            <strong class="summary-value">{{ stats.completed }}</strong>
             <p>累计完成审批记录。</p>
           </div>
           <div class="summary-card">
             <span class="summary-label">通过率</span>
-            <strong class="summary-value">{{ profileStats.passRate }}%</strong>
+            <strong class="summary-value">{{ stats.passRate }}%</strong>
             <p>已完成审批计划的通过情况。</p>
           </div>
         </div>
@@ -65,7 +65,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-label">待审批</span>
-            <strong class="stat-value">{{ profileStats.pending }}</strong>
+            <strong class="stat-value">{{ stats.pending }}</strong>
             <p class="stat-desc">当前待处理计划</p>
           </div>
         </div>
@@ -77,7 +77,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-label">已处理</span>
-            <strong class="stat-value">{{ profileStats.completed }}</strong>
+            <strong class="stat-value">{{ stats.completed }}</strong>
             <p class="stat-desc">累计审批记录</p>
           </div>
         </div>
@@ -89,7 +89,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-label">通过率</span>
-            <strong class="stat-value">{{ profileStats.passRate }}%</strong>
+            <strong class="stat-value">{{ stats.passRate }}%</strong>
             <p class="stat-desc">已完成审批计划的通过情况</p>
           </div>
         </div>
@@ -101,7 +101,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-label">实时状态</span>
-            <strong class="stat-value">{{ profileStats.onlineStatus }}</strong>
+            <strong class="stat-value">{{ stats.onlineStatus }}</strong>
             <p class="stat-desc">审批消息接收状态</p>
           </div>
         </div>
@@ -325,26 +325,41 @@ const props = defineProps({
   avatarUrl: {
     type: String,
     default: ''
+  },
+  profileData: {
+    type: Object,
+    default: () => ({
+      username: 'approver',
+      realName: '审批人员',
+      phone: '',
+      email: '',
+      department: '飞行审批组',
+      level: '一级审批'
+    })
+  },
+  profileStats: {
+    type: Object,
+    default: () => ({
+      pending: 0,
+      completed: 0,
+      passRate: 0,
+      onlineStatus: '正常'
+    })
   }
 })
 
 const emit = defineEmits(['upload-avatar'])
 
-const profile = ref({
-  username: 'approver',
-  realName: '审批人员',
-  phone: '',
-  email: '',
-  department: '飞行审批组',
-  level: '一级审批'
-})
+const profile = ref({ ...props.profileData })
+const stats = ref({ ...props.profileStats })
 
-const profileStats = ref({
-  pending: 0,
-  completed: 0,
-  passRate: 0,
-  onlineStatus: '正常'
-})
+watch(() => props.profileData, (val) => {
+  profile.value = { ...val }
+}, { immediate: true, deep: true })
+
+watch(() => props.profileStats, (val) => {
+  stats.value = { ...val }
+}, { immediate: true, deep: true })
 
 const showEditDialog = ref(false)
 const showSettingsDialog = ref(false)

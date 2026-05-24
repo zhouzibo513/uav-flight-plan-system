@@ -5,6 +5,7 @@ import com.nuaa.uav.fpm.dto.dashboard.ApproverDashboard;
 import com.nuaa.uav.fpm.vo.dashboard.ApproverDashboardVO;
 import com.nuaa.uav.fpm.converter.DashboardConverter;
 import com.nuaa.uav.fpm.mapper.UserMapper;
+import com.nuaa.uav.fpm.security.AuthenticatedUser;
 import com.nuaa.uav.fpm.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,17 +32,21 @@ public class ApproverDashboardController {
         if (authentication == null || !authentication.isAuthenticated()) {
             return Result.error(401, "未认证");
         }
-        String username = authentication.getName();
-        if (username == null) return Result.error(401, "未认证");
-        var user = userMapper.findByUsername(username);
-        if (user == null) return Result.error(401, "未认证");
-
-        String actualRole = userMapper.findRoleCodeByUserId(user.getUserId());
-        if (actualRole == null || !actualRole.equalsIgnoreCase("approver")) {
+        Object principal = authentication.getPrincipal();
+        Long userId = null;
+        String role = null;
+        if (principal instanceof AuthenticatedUser) {
+            userId = ((AuthenticatedUser) principal).getUserId();
+            role = ((AuthenticatedUser) principal).getRole();
+        }
+        if (userId == null) return Result.error(401, "未认证");
+        if (role == null) {
+            role = userMapper.findRoleCodeByUserId(userId);
+        }
+        if (role == null || !role.equalsIgnoreCase("approver")) {
             return Result.error(403, "角色不匹配");
         }
-
-        Object obj = dashboardService.getStats(user.getUserId(), actualRole);
+        Object obj = dashboardService.getStats(userId, role);
         if (obj instanceof ApproverDashboard) {
             ApproverDashboard dto = (ApproverDashboard) obj;
             return Result.ok(DashboardConverter.toApproverVO(dto));

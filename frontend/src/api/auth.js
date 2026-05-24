@@ -20,3 +20,9 @@ export function changePassword(data) {
     data
   })
 }
+
+export function logout() {
+  return request('/auth/logout', {
+    method: 'POST'
+  })
+}

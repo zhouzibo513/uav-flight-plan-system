@@ -95,7 +95,11 @@
         </el-table-column>
         <el-table-column prop="riskReason" label="风险原因" min-width="200">
           <template #default="{ row }">
-            <div class="table-cell-with-icon risk-reason">
+            <div v-if="row.riskReason === '飞行条件良好'" class="table-cell-with-icon risk-safe">
+              <el-icon><circle-check /></el-icon>
+              <span>{{ row.riskReason }}</span>
+            </div>
+            <div v-else class="table-cell-with-icon risk-reason">
               <el-icon><warning /></el-icon>
               <span>{{ row.riskReason }}</span>
             </div>
@@ -130,9 +134,9 @@
 
 <script setup>
 import { ref } from 'vue'
-import { 
-  Refresh, Search, Tickets, 
-  Document, Operation, User, Location, Warning 
+import {
+  Refresh, Search, Tickets,
+  Document, Operation, User, Location, Warning, CircleCheck
 } from '@element-plus/icons-vue'
 
 const props = defineProps({
@@ -162,7 +166,7 @@ const props = defineProps({
   }
 })
 
-defineEmits(['refresh', 'assess', 'view'])
+defineEmits(['refresh', 'assess', 'view', 'search', 'reset', 'page-change'])
 
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -173,8 +177,12 @@ const filterForm = ref({
 })
 
 const handleSearch = () => {
-  // TODO: 实现搜索逻辑
-  console.log('搜索条件:', filterForm.value)
+  emit('search', {
+    search: filterForm.value.search || undefined,
+    riskLevel: filterForm.value.riskLevel || undefined,
+    pageNum: 1,
+    pageSize: pageSize.value
+  })
 }
 
 const handleReset = () => {
@@ -182,17 +190,17 @@ const handleReset = () => {
     search: '',
     riskLevel: ''
   }
-  // TODO: 实现重置逻辑
+  emit('reset')
 }
 
 const handleSizeChange = (val) => {
   pageSize.value = val
-  // TODO: 实现分页大小变更逻辑
+  emit('page-change', { pageNum: 1, pageSize: val })
 }
 
 const handleCurrentChange = (val) => {
   currentPage.value = val
-  // TODO: 实现页码变更逻辑
+  emit('page-change', { pageNum: val, pageSize: pageSize.value })
 }
 </script>
 
@@ -272,6 +280,10 @@ const handleCurrentChange = (val) => {
 /* 表格单元格样式 */
 .risk-reason {
   color: #ef4444;
+  font-weight: 500;
+}
+.risk-safe {
+  color: #10b981;
   font-weight: 500;
 }
 </style>

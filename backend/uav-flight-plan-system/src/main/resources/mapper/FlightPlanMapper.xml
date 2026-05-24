@@ -23,6 +23,30 @@
         WHERE pilot_id = #{pilotId}
     </select>
 
+    <select id="countPendingPlans" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan fp
+        WHERE fp.status = 1
+    </select>
+
+    <select id="countPendingPlansWithFilters" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan fp
+        WHERE fp.status = 1
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="planName != null and planName != ''">
+            AND fp.plan_name LIKE CONCAT('%', #{planName}, '%')
+        </if>
+        <if test="uavId != null">
+            AND fp.uav_id = #{uavId}
+        </if>
+        <if test="taskType != null">
+            AND fp.task_type = #{taskType}
+        </if>
+    </select>
+
     <select id="countMyPlansByPilotIdWithFilters" resultType="long">
         SELECT COUNT(1)
         FROM flight_plan fp
@@ -80,6 +104,52 @@
             fp.status AS statusCode
         FROM flight_plan fp
         WHERE fp.pilot_id = #{pilotId} AND fp.status != 0
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findPendingPlans" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            fp.status AS statusCode
+        FROM flight_plan fp
+        WHERE fp.status = 1
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findPendingPlansWithFilters" resultType="com.nuaa.uav.fpm.dto.operator.MyPlanItem">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            fp.status AS statusCode
+        FROM flight_plan fp
+        WHERE fp.status = 1
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="planName != null and planName != ''">
+            AND fp.plan_name LIKE CONCAT('%', #{planName}, '%')
+        </if>
+        <if test="uavId != null">
+            AND fp.uav_id = #{uavId}
+        </if>
+        <if test="taskType != null">
+            AND fp.task_type = #{taskType}
+        </if>
         ORDER BY fp.create_time DESC, fp.plan_id DESC
         LIMIT #{offset}, #{pageSize}
     </select>
@@ -199,6 +269,157 @@
         SET fp.status = 0, fp.update_time = NOW()
         WHERE fp.plan_id = #{planId}
           AND fp.pilot_id = #{pilotId}
+    </update>
+
+    <!-- ============ 审批人接口专用查询 ============ -->
+
+    <select id="countPendingPlansForApprover" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan fp
+        WHERE fp.status = 1
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="taskType != null">
+            AND fp.task_type = #{taskType}
+        </if>
+        <if test="minHeight != null">
+            AND fp.flight_height &gt;= #{minHeight}
+        </if>
+    </select>
+
+    <select id="findPendingPlansForApprover" resultType="com.nuaa.uav.fpm.vo.approver.PendingPlanVO">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
+            u.real_name AS submitter,
+            COALESCE(ST_AsText(fp.flight_area), '') AS area,
+            fp.flight_height AS height,
+            DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
+            CASE
+                WHEN fp.flight_height > 150 THEN '高风险'
+                WHEN fp.flight_height > 100 THEN '中风险'
+                ELSE '低风险'
+            END AS riskLevel,
+            CASE
+                WHEN fp.flight_height > 150 THEN 'danger'
+                WHEN fp.flight_height > 100 THEN 'warning'
+                ELSE 'success'
+            END AS riskTag
+        FROM flight_plan fp
+        JOIN pilot p ON p.pilot_id = fp.pilot_id
+        JOIN user u ON u.user_id = p.user_id
+        WHERE fp.status = 1
+        <if test="planNo != null and planNo != ''">
+            AND fp.plan_no LIKE CONCAT('%', #{planNo}, '%')
+        </if>
+        <if test="taskType != null">
+            AND fp.task_type = #{taskType}
+        </if>
+        <if test="minHeight != null">
+            AND fp.flight_height &gt;= #{minHeight}
+        </if>
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findPlanDetailByPlanIdOnly" resultType="com.nuaa.uav.fpm.vo.plan.FlightPlanDetailVO">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS planNo,
+            fp.plan_name AS planName,
+            fp.task_type AS taskType,
+            CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS taskTypeName,
+            COALESCE(ST_AsText(fp.flight_area), '') AS flightArea,
+            fp.flight_height AS flightHeight,
+            fp.start_time AS startTime,
+            fp.end_time AS endTime,
+            fp.uav_id AS uavId,
+            fp.pilot_id AS pilotId,
+            fp.task_remark AS taskRemark,
+            fp.status AS status,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS statusName,
+            fp.airspace_check_result AS airspaceCheckResult,
+            fp.airspace_reject_reason AS airspaceRejectReason,
+            u.real_name AS submitter,
+            fp.create_time AS createTime,
+            fp.update_time AS updateTime,
+            fp.version AS version
+        FROM flight_plan fp
+        JOIN pilot p ON p.pilot_id = fp.pilot_id
+        JOIN user u ON u.user_id = p.user_id
+        WHERE fp.plan_id = #{planId}
+    </select>
+
+    <select id="countAllPlansForTracking" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan fp
+        JOIN pilot p ON p.pilot_id = fp.pilot_id
+        JOIN user u ON u.user_id = p.user_id
+        WHERE 1 = 1
+        <if test="search != null and search != ''">
+            AND (fp.plan_no LIKE CONCAT('%', #{search}, '%')
+                 OR fp.plan_name LIKE CONCAT('%', #{search}, '%')
+                 OR u.real_name LIKE CONCAT('%', #{search}, '%'))
+        </if>
+        <if test="status != null">
+            AND fp.status = #{status}
+        </if>
+    </select>
+
+    <select id="findAllPlansForTracking" resultType="com.nuaa.uav.fpm.vo.approver.TrackingPlanVO">
+        SELECT
+            fp.plan_id AS planId,
+            fp.plan_no AS code,
+            fp.plan_name AS name,
+            u.real_name AS submitter,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' WHEN 4 THEN 'warning' ELSE 'info' END AS statusTag,
+            fp.status AS statusCode
+        FROM flight_plan fp
+        JOIN pilot p ON p.pilot_id = fp.pilot_id
+        JOIN user u ON u.user_id = p.user_id
+        WHERE 1 = 1
+        <if test="search != null and search != ''">
+            AND (fp.plan_no LIKE CONCAT('%', #{search}, '%')
+                 OR fp.plan_name LIKE CONCAT('%', #{search}, '%')
+                 OR u.real_name LIKE CONCAT('%', #{search}, '%'))
+        </if>
+        <if test="status != null">
+            AND fp.status = #{status}
+        </if>
+        ORDER BY fp.create_time DESC, fp.plan_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countAllPlans" resultType="long">
+        SELECT COUNT(1) FROM flight_plan
+    </select>
+
+    <select id="countHighRiskPendingPlans" resultType="long">
+        SELECT COUNT(1)
+        FROM flight_plan
+        WHERE status = 1 AND flight_height > 150
+    </select>
+
+    <select id="countAuditByAuditorId" resultType="long">
+        SELECT COUNT(1)
+        FROM plan_audit_record
+        WHERE auditor_id = #{auditorId}
+    </select>
+
+    <select id="countApprovedByAuditorId" resultType="long">
+        SELECT COUNT(1)
+        FROM plan_audit_record
+        WHERE auditor_id = #{auditorId} AND action = 0
+    </select>
+
+    <update id="updatePlanStatus">
+        UPDATE flight_plan
+        SET status = #{status}, update_time = NOW()
+        WHERE plan_id = #{planId}
     </update>
 
 </mapper>

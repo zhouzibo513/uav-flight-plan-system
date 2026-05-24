@@ -57,6 +57,9 @@ public class FlightPlanDetailVO {
     @Schema(description = "空域驳回原因")
     private String airspaceRejectReason;
 
+    @Schema(description = "提交人姓名")
+    private String submitter;
+
     @Schema(description = "提交时间")
     private LocalDateTime createTime;
 

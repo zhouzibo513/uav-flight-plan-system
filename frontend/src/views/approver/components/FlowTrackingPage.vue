@@ -115,7 +115,7 @@
             
             <el-timeline class="timeline">
               <el-timeline-item
-                v-for="(step, index) in selectedPlan.timeline"
+                v-for="(step, index) in displayTimeline"
                 :key="index"
                 :timestamp="step.time"
                 placement="top"
@@ -142,7 +142,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { 
   Refresh, Search, Tickets, 
@@ -173,10 +173,18 @@ const props = defineProps({
   totalCount: {
     type: Number,
     default: 0
+  },
+  timeline: {
+    type: Array,
+    default: () => []
   }
 })
 
-const emit = defineEmits(['refresh'])
+const displayTimeline = computed(() => {
+  return props.timeline.length > 0 ? props.timeline : (selectedPlan.value?.timeline || [])
+})
+
+const emit = defineEmits(['refresh', 'search', 'reset', 'page-change', 'select-plan'])
 
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -188,8 +196,12 @@ const filterForm = ref({
 })
 
 const handleSearch = () => {
-  // TODO: 实现搜索逻辑
-  console.log('搜索条件:', filterForm.value)
+  emit('search', {
+    search: filterForm.value.search || undefined,
+    status: filterForm.value.status || undefined,
+    pageNum: 1,
+    pageSize: pageSize.value
+  })
 }
 
 const handleReset = () => {
@@ -197,22 +209,22 @@ const handleReset = () => {
     search: '',
     status: ''
   }
-  // TODO: 实现重置逻辑
+  emit('reset')
 }
 
 const handleSizeChange = (val) => {
   pageSize.value = val
-  // TODO: 实现分页大小变更逻辑
+  emit('page-change', { pageNum: 1, pageSize: val })
 }
 
 const handleCurrentChange = (val) => {
   currentPage.value = val
-  // TODO: 实现页码变更逻辑
+  emit('page-change', { pageNum: val, pageSize: pageSize.value })
 }
 
 const handleSelectPlan = (row) => {
   selectedPlan.value = row
-  ElMessage.success(`已选择计划：${row.code}`)
+  emit('select-plan', row)
 }
 </script>
 

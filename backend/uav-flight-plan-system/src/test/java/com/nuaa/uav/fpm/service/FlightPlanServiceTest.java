@@ -38,6 +38,9 @@ class FlightPlanServiceTest {
     @Mock
     private NoFlyZoneService noFlyZoneService;
 
+    @Mock
+    private UavService uavService;
+
     @InjectMocks
     private FlightPlanService flightPlanService;
 
@@ -51,6 +54,7 @@ class FlightPlanServiceTest {
         response.setAllowed(true);
         response.setConflicts(List.of());
         when(noFlyZoneService.validateAirspace(anyString(), any(BigDecimal.class))).thenReturn(response);
+        when(uavService.isUavBoundToUser(100L, 900L)).thenReturn(true);
         when(flightPlanInsertMapper.insert(any(FlightPlan.class), eq("POLYGON((0 0, 1 0, 1 1, 0 0))"))).thenAnswer(invocation -> {
             FlightPlan plan = invocation.getArgument(0);
             plan.setPlanId(1L);
@@ -83,6 +87,7 @@ class FlightPlanServiceTest {
         conflict.setZoneName("测试禁飞区");
         response.setConflicts(List.of(conflict));
         when(noFlyZoneService.validateAirspace(anyString(), any(BigDecimal.class))).thenReturn(response);
+        when(uavService.isUavBoundToUser(101L, 900L)).thenReturn(true);
         when(flightPlanInsertMapper.insert(any(FlightPlan.class), eq("POLYGON((0 0, 1 0, 1 1, 0 0))"))).thenAnswer(invocation -> {
             FlightPlan plan = invocation.getArgument(0);
             plan.setPlanId(1L);

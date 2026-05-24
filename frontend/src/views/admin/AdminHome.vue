@@ -149,6 +149,7 @@ import SystemConfig from './components/SystemConfig.vue'
 import AdminProfile from './components/AdminProfile.vue'
 import { clearAuthState } from '@/utils/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
+import { logout } from '@/api/auth'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
@@ -299,7 +300,12 @@ const handleLogout = () => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
+  }).then(async () => {
+    try {
+      await logout()
+    } catch (e) {
+      console.warn('logout API failed', e)
+    }
     clearAuthState()
     ElMessage.success('已退出登录')
     router.push('/login')
