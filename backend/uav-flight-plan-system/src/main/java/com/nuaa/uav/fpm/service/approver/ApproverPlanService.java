@@ -43,19 +43,20 @@ public class ApproverPlanService {
         int safePageSize = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
 
         Double minHeight = null;
+        Double maxHeight = null;
         if (riskLevel != null) {
-            minHeight = switch (riskLevel) {
-                case "高风险" -> 150.0;
-                case "中风险" -> 100.0;
-                default -> 0.0;
-            };
+            switch (riskLevel) {
+                case "高风险" -> minHeight = 150.0;
+                case "中风险" -> { minHeight = 100.0; maxHeight = 150.0; }
+                case "低风险" -> maxHeight = 100.0;
+            }
         }
 
-        long total = flightPlanMapper.countPendingPlansForApprover(planNo, taskType, minHeight);
+        long total = flightPlanMapper.countPendingPlansForApprover(planNo, taskType, minHeight, maxHeight);
         long offset = (long) (safePageNum - 1) * safePageSize;
         List<PendingPlanVO> records = total == 0
                 ? Collections.emptyList()
-                : flightPlanMapper.findPendingPlansForApprover(planNo, taskType, minHeight, offset, safePageSize);
+                : flightPlanMapper.findPendingPlansForApprover(planNo, taskType, minHeight, maxHeight, offset, safePageSize);
 
         return new PageResult<>(total, safePageNum, safePageSize, records);
     }
@@ -161,15 +162,15 @@ public class ApproverPlanService {
         event.setStepCode("RETURN");
         event.setStepName("审批员审核");
         event.setAction("退回");
-        event.setResult("驳回");
+        event.setResult("退回");
         event.setActorId(auditorId);
         event.setActorName(auditorName);
         event.setRemark(opinion);
         event.setSortOrder(getNextSortOrder(planId));
         approvalFlowEventMapper.insert(event);
 
-        // 更新计划状态为3（已驳回，退回也是驳回，但操作人可重新提交）
-        flightPlanMapper.updatePlanStatus(planId, 3);
+        // 更新计划状态为4（退回补充），与驳回(3)区分，操作人可补充后重新提交
+        flightPlanMapper.updatePlanStatus(planId, 4);
     }
 
     // 分页查询审批记录

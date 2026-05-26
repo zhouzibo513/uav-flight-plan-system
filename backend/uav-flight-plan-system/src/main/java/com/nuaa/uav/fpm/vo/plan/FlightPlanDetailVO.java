@@ -57,6 +57,9 @@ public class FlightPlanDetailVO {
     @Schema(description = "空域驳回原因")
     private String airspaceRejectReason;
 
+    @Schema(description = "审批意见（驳回/退回时审批人的补充说明）")
+    private String auditOpinion;
+
     @Schema(description = "提交人姓名")
     private String submitter;
 

@@ -22,7 +22,7 @@
       <div class="filter-toolbar">
         <el-form :inline="true" :model="filterForm" class="filter-form">
           <el-form-item label="搜索">
-            <el-input v-model="filterForm.search" placeholder="计划编号/区域/提交人" clearable />
+            <el-input v-model="filterForm.search" placeholder="请输入计划编号" clearable />
           </el-form-item>
           <el-form-item label="风险等级">
             <el-select v-model="filterForm.riskLevel" placeholder="全部等级" clearable>
@@ -166,7 +166,7 @@ const props = defineProps({
   }
 })
 
-defineEmits(['refresh', 'assess', 'view', 'search', 'reset', 'page-change'])
+const emit = defineEmits(['refresh', 'assess', 'view', 'search', 'reset', 'page-change'])
 
 const currentPage = ref(1)
 const pageSize = ref(10)

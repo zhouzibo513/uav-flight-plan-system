@@ -79,13 +79,15 @@ public interface FlightPlanMapper {
     // 统计所有待审批计划（按风险等级筛选）
     long countPendingPlansForApprover(@Param("planNo") String planNo,
                                       @Param("taskType") Integer taskType,
-                                      @Param("minHeight") Double minHeight);
+                                      @Param("minHeight") Double minHeight,
+                                      @Param("maxHeight") Double maxHeight);
 
     // 分页查询待审批计划（带提交人、风险等级）
     List<com.nuaa.uav.fpm.vo.approver.PendingPlanVO> findPendingPlansForApprover(
             @Param("planNo") String planNo,
             @Param("taskType") Integer taskType,
             @Param("minHeight") Double minHeight,
+            @Param("maxHeight") Double maxHeight,
             @Param("offset") long offset,
             @Param("pageSize") int pageSize);
 

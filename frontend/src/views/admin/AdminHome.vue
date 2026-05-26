@@ -149,6 +149,7 @@
           :profile="profile"
           :stats="profileStats"
           @update-profile="handleUpdateProfile"
+          @change-password="handleChangePassword"
           @upload-avatar="handleUploadAvatar"
         />
       </el-main>
@@ -175,7 +176,7 @@ import SystemConfig from './components/SystemConfig.vue'
 import AdminProfile from './components/AdminProfile.vue'
 import { clearAuthState } from '@/utils/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
-import { logout } from '@/api/auth'
+import { logout, changePassword } from '@/api/auth'
 import { getUserById, updateMyProfile } from '@/api/user'
 import {
   getAdminDashboardStats, getSystemStatus, getOperationLogList,
@@ -369,6 +370,20 @@ const handleClearCache = async () => {
     ElMessage.success('缓存清理完成')
   } catch (e) {
     ElMessage.error(e.message || '缓存清理失败')
+  }
+}
+
+// 修改密码
+const handleChangePassword = async (data) => {
+  try {
+    await changePassword({
+      oldPassword: data.oldPassword,
+      newPassword: data.newPassword,
+      confirmPassword: data.confirmPassword
+    })
+    ElMessage.success('密码修改成功')
+  } catch (e) {
+    ElMessage.error(e.message || '密码修改失败')
   }
 }
 

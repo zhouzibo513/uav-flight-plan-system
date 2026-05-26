@@ -356,7 +356,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update-profile', 'upload-avatar'])
+const emit = defineEmits(['update-profile', 'change-password', 'upload-avatar'])
 const avatarInputRef = ref(null)
 const avatarLoadFailed = ref(false)
 
@@ -483,7 +483,11 @@ const handleChangePassword = () => {
     ElMessage.error('两次输入的密码不一致')
     return
   }
-  ElMessage.success('密码修改成功')
+  emit('change-password', {
+    oldPassword: passwordForm.oldPassword,
+    newPassword: passwordForm.newPassword,
+    confirmPassword: passwordForm.confirmPassword
+  })
   showPasswordDialog.value = false
   passwordForm.oldPassword = ''
   passwordForm.newPassword = ''

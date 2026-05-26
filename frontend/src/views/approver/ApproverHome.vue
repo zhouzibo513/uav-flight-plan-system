@@ -108,7 +108,7 @@
           @review="handleReview"
           @view="handleView"
           @search="handlePendingSearch"
-          @reset="loadPendingPlans()"
+          @reset="handlePendingReset"
           @page-change="handlePendingPageChange"
         />
 
@@ -125,7 +125,7 @@
           @assess="handleAssess"
           @view="handleView"
           @search="handleRiskSearch"
-          @reset="loadRiskPlans()"
+          @reset="handleRiskReset"
           @page-change="handleRiskPageChange"
         />
 
@@ -142,7 +142,7 @@
           @view="handleView"
           @detail="handleView"
           @search="handleAuditSearch"
-          @reset="loadAuditRecords()"
+          @reset="handleAuditReset"
           @page-change="handleAuditPageChange"
         />
 
@@ -158,7 +158,7 @@
           :timeline="trackingTimeline"
           @refresh="loadTrackingPlans()"
           @search="handleTrackingSearch"
-          @reset="loadTrackingPlans()"
+          @reset="handleTrackingReset"
           @page-change="handleTrackingPageChange"
           @select-plan="handleSelectPlan"
         />
@@ -169,6 +169,8 @@
           :avatar-url="avatarUrl"
           :profile-data="profileData"
           :profile-stats="profileStats"
+          @update-profile="handleUpdateProfile"
+          @change-password="handleChangePassword"
           @upload-avatar="handleUploadAvatar"
         />
 
@@ -352,9 +354,9 @@ import {
   getApproverProfileStats
 } from '@/api/approver'
 import { clearAuthState } from '@/utils/auth'
-import { logout } from '@/api/auth'
+import { logout, changePassword } from '@/api/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
-import { getUserById } from '@/api/user'
+import { getUserById, updateMyProfile } from '@/api/user'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
@@ -537,6 +539,11 @@ function handlePendingSearch(params) {
   loadPendingPlans()
 }
 
+function handlePendingReset() {
+  pendingQuery.value = { pageNum: 1, pageSize: 10 }
+  loadPendingPlans()
+}
+
 function handlePendingPageChange(params) {
   pendingQuery.value.pageNum = params.pageNum
   pendingQuery.value.pageSize = params.pageSize
@@ -550,7 +557,7 @@ async function loadRiskPlans() {
     const res = await getPendingPlans({
       pageNum: riskQuery.value.pageNum,
       pageSize: riskQuery.value.pageSize,
-      planNo: riskQuery.value.planNo,
+      planNo: riskQuery.value.search || riskQuery.value.planNo,
       riskLevel: riskQuery.value.riskLevel
     })
     const records = res?.records || []
@@ -575,6 +582,11 @@ async function loadRiskPlans() {
 
 function handleRiskSearch(params) {
   riskQuery.value = { ...riskQuery.value, ...params }
+  loadRiskPlans()
+}
+
+function handleRiskReset() {
+  riskQuery.value = { pageNum: 1, pageSize: 10 }
   loadRiskPlans()
 }
 
@@ -610,6 +622,11 @@ async function loadAuditRecords() {
 
 function handleAuditSearch(params) {
   auditQuery.value = { ...auditQuery.value, ...params }
+  loadAuditRecords()
+}
+
+function handleAuditReset() {
+  auditQuery.value = { pageNum: 1, pageSize: 10 }
   loadAuditRecords()
 }
 
@@ -651,6 +668,11 @@ function handleTrackingSearch(params) {
     ...params,
     status: params.status ? statusMap[params.status] : undefined
   }
+  loadTrackingPlans()
+}
+
+function handleTrackingReset() {
+  trackingQuery.value = { pageNum: 1, pageSize: 10 }
   loadTrackingPlans()
 }
 
@@ -841,7 +863,7 @@ async function loadAvatar() {
   }
 }
 
-async function handleUploadAvatar(file) {
+  async function handleUploadAvatar(file) {
   const userId = getCurrentUserId()
   if (!userId) {
     ElMessage.warning('当前用户信息缺少用户ID，无法上传头像')
@@ -854,6 +876,35 @@ async function handleUploadAvatar(file) {
   } catch (error) {
     console.error(error)
     ElMessage.error(error.message || '头像上传失败')
+  }
+}
+
+// ========== 个人资料更新 ==========
+const handleUpdateProfile = async (data) => {
+  try {
+    await updateMyProfile({
+      realName: data.realName,
+      phone: data.phone,
+      email: data.email
+    })
+    Object.assign(profileData.value, data)
+    ElMessage.success('个人资料更新成功')
+  } catch (e) {
+    ElMessage.error(e.message || '更新失败')
+  }
+}
+
+// ========== 密码修改 ==========
+const handleChangePassword = async (data) => {
+  try {
+    await changePassword({
+      oldPassword: data.oldPassword,
+      newPassword: data.newPassword,
+      confirmPassword: data.confirmPassword
+    })
+    ElMessage.success('密码修改成功')
+  } catch (e) {
+    ElMessage.error(e.message || '密码修改失败')
   }
 }
 

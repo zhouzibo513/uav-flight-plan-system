@@ -26,6 +26,7 @@
                 WHEN '已完成' THEN 'success'
                 WHEN '待处理' THEN 'primary'
                 WHEN '驳回' THEN 'danger'
+                WHEN '退回' THEN 'warning'
                 ELSE 'primary'
             END AS type,
             result AS status,
@@ -34,6 +35,7 @@
                 WHEN '已完成' THEN 'success'
                 WHEN '待处理' THEN 'warning'
                 WHEN '驳回' THEN 'danger'
+                WHEN '退回' THEN 'warning'
                 ELSE 'info'
             END AS statusTag,
             CASE WHEN result = '待处理' THEN TRUE ELSE FALSE END AS hollow

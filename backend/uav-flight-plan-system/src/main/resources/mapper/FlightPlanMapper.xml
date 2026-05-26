@@ -9,7 +9,7 @@
                CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS taskType,
                '' AS flightArea,
                DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS planTime,
-               CASE fp.status WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' ELSE '草稿' END AS status
+               CASE fp.status WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' ELSE '草稿' END AS status
         FROM flight_plan fp
         JOIN pilot p ON p.pilot_id = fp.pilot_id
         WHERE p.user_id = #{userId}
@@ -99,8 +99,8 @@
             CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
             COALESCE(ST_AsText(fp.flight_area), '') AS area,
             DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
-            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 4 THEN 'warning' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
             fp.status AS statusCode
         FROM flight_plan fp
         WHERE fp.pilot_id = #{pilotId} AND fp.status != 0
@@ -116,8 +116,8 @@
             CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
             COALESCE(ST_AsText(fp.flight_area), '') AS area,
             DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
-            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 4 THEN 'warning' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
             fp.status AS statusCode
         FROM flight_plan fp
         WHERE fp.status = 1
@@ -133,8 +133,8 @@
             CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
             COALESCE(ST_AsText(fp.flight_area), '') AS area,
             DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
-            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 4 THEN 'warning' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
             fp.status AS statusCode
         FROM flight_plan fp
         WHERE fp.status = 1
@@ -162,8 +162,8 @@
             CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
             COALESCE(ST_AsText(fp.flight_area), '') AS area,
             DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
-            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 4 THEN 'warning' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
             fp.status AS statusCode
         FROM flight_plan fp
         WHERE fp.pilot_id = #{pilotId}
@@ -180,8 +180,8 @@
             CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
             COALESCE(ST_AsText(fp.flight_area), '') AS area,
             DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
-            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 4 THEN 'warning' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
             fp.status AS statusCode
         FROM flight_plan fp
         WHERE fp.pilot_id = #{pilotId}
@@ -210,8 +210,8 @@
             CASE fp.task_type WHEN 0 THEN '测绘' WHEN 1 THEN '巡检' WHEN 2 THEN '物流' ELSE '其他' END AS type,
             COALESCE(ST_AsText(fp.flight_area), '') AS area,
             DATE_FORMAT(fp.create_time, '%Y-%m-%d %H:%i') AS submitTime,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
-            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 4 THEN 'warning' WHEN 0 THEN 'info' ELSE 'info' END AS tag,
             fp.status AS statusCode
         FROM flight_plan fp
         WHERE fp.pilot_id = #{pilotId}
@@ -246,9 +246,10 @@
             fp.pilot_id AS pilotId,
             fp.task_remark AS taskRemark,
             fp.status AS status,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS statusName,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS statusName,
             fp.airspace_check_result AS airspaceCheckResult,
             fp.airspace_reject_reason AS airspaceRejectReason,
+            (SELECT par.opinion FROM plan_audit_record par WHERE par.plan_id = fp.plan_id AND par.action IN (1, 2) ORDER BY par.create_time DESC LIMIT 1) AS auditOpinion,
             fp.create_time AS createTime,
             fp.update_time AS updateTime,
             fp.version AS version
@@ -284,7 +285,10 @@
             AND fp.task_type = #{taskType}
         </if>
         <if test="minHeight != null">
-            AND fp.flight_height &gt;= #{minHeight}
+            AND fp.flight_height &gt; #{minHeight}
+        </if>
+        <if test="maxHeight != null">
+            AND fp.flight_height &lt;= #{maxHeight}
         </if>
     </select>
 
@@ -319,7 +323,10 @@
             AND fp.task_type = #{taskType}
         </if>
         <if test="minHeight != null">
-            AND fp.flight_height &gt;= #{minHeight}
+            AND fp.flight_height &gt; #{minHeight}
+        </if>
+        <if test="maxHeight != null">
+            AND fp.flight_height &lt;= #{maxHeight}
         </if>
         ORDER BY fp.create_time DESC, fp.plan_id DESC
         LIMIT #{offset}, #{pageSize}
@@ -340,9 +347,10 @@
             fp.pilot_id AS pilotId,
             fp.task_remark AS taskRemark,
             fp.status AS status,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS statusName,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS statusName,
             fp.airspace_check_result AS airspaceCheckResult,
             fp.airspace_reject_reason AS airspaceRejectReason,
+            (SELECT par.opinion FROM plan_audit_record par WHERE par.plan_id = fp.plan_id AND par.action IN (1, 2) ORDER BY par.create_time DESC LIMIT 1) AS auditOpinion,
             u.real_name AS submitter,
             fp.create_time AS createTime,
             fp.update_time AS updateTime,
@@ -375,7 +383,7 @@
             fp.plan_no AS code,
             fp.plan_name AS name,
             u.real_name AS submitter,
-            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
+            CASE fp.status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已通过' WHEN 3 THEN '已驳回' WHEN 4 THEN '退回补充' WHEN 5 THEN '同步' WHEN 6 THEN '监控中' WHEN 7 THEN '完成' ELSE '未知' END AS status,
             CASE fp.status WHEN 1 THEN 'warning' WHEN 2 THEN 'success' WHEN 3 THEN 'danger' WHEN 0 THEN 'info' WHEN 4 THEN 'warning' ELSE 'info' END AS statusTag,
             fp.status AS statusCode
         FROM flight_plan fp

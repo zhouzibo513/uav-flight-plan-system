@@ -166,7 +166,7 @@ const props = defineProps({
   }
 })
 
-defineEmits(['refresh', 'view', 'detail', 'search', 'reset', 'page-change'])
+const emit = defineEmits(['refresh', 'view', 'detail', 'search', 'reset', 'page-change'])
 
 const currentPage = ref(1)
 const pageSize = ref(10)

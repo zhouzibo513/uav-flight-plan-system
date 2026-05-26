@@ -128,6 +128,7 @@
           v-show="activeMenu === 'profile'"
           :profile="profile"
           @update-profile="handleUpdateProfile"
+          @change-password="handleChangePassword"
           @upload-avatar="handleUploadAvatar"
         />
       </el-main>
@@ -152,8 +153,9 @@ import MonitorHistory from './components/MonitorHistory.vue'
 import MonitorProfile from './components/MonitorProfile.vue'
 import { clearAuthState } from '@/utils/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
-import { logout } from '@/api/auth'
+import { logout, changePassword } from '@/api/auth'
 import { getActiveFlights, getAlertStats, getAlerts, getUavCount, getCompletedPlans } from '@/api/monitor'
+import { getUserById, updateMyProfile } from '@/api/user'
 
 const router = useRouter()
 const defaultAvatarUrl = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
@@ -372,9 +374,48 @@ const handleDropdownCommand = (command) => {
 }
 
 // 更新个人资料
-const handleUpdateProfile = (data) => {
-  Object.assign(profile, data)
-  ElMessage.success('个人资料更新成功')
+const handleUpdateProfile = async (data) => {
+  try {
+    await updateMyProfile({
+      realName: data.realName,
+      phone: data.phone,
+      email: data.email
+    })
+    Object.assign(profile, data)
+    ElMessage.success('个人资料更新成功')
+  } catch (e) {
+    ElMessage.error(e.message || '更新失败')
+  }
+}
+
+// 修改密码
+const handleChangePassword = async (data) => {
+  try {
+    await changePassword({
+      oldPassword: data.oldPassword,
+      newPassword: data.newPassword,
+      confirmPassword: data.confirmPassword
+    })
+    ElMessage.success('密码修改成功')
+  } catch (e) {
+    ElMessage.error(e.message || '密码修改失败')
+  }
+}
+
+// 加载用户信息
+const loadUserProfile = async () => {
+  const userId = getCurrentUserId()
+  if (!userId) return
+  try {
+    const user = await getUserById(userId)
+    profile.username = user.username || ''
+    profile.realName = user.realName || ''
+    profile.phone = user.phone || ''
+    profile.email = user.email || ''
+    profile.role = '监控人员'
+  } catch (e) {
+    console.error('加载用户信息失败:', e)
+  }
 }
 
 const getCurrentUserId = () => {
@@ -429,6 +470,7 @@ const handleLogout = () => {
 
 onMounted(() => {
   loadAvatar()
+  loadUserProfile()
   loadDashboardData()
   startTimeTick()
 })

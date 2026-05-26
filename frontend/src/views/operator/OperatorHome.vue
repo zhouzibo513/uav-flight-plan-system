@@ -184,6 +184,9 @@
         <el-descriptions-item label="结束时间">{{ formatDisplayTime(planDetail.endTime) }}</el-descriptions-item>
         <el-descriptions-item label="空域校验">{{ getAirspaceCheckText(planDetail.airspaceCheckResult) }}</el-descriptions-item>
         <el-descriptions-item label="更新时间">{{ formatDisplayTime(planDetail.updateTime) }}</el-descriptions-item>
+        <el-descriptions-item v-if="planDetail.auditOpinion" label="审批意见" :span="2">
+          <el-tag :type="planDetail.status === 3 ? 'danger' : 'warning'" effect="plain">{{ planDetail.auditOpinion }}</el-tag>
+        </el-descriptions-item>
         <el-descriptions-item label="飞行区域" :span="2">{{ planDetail.flightArea || '-' }}</el-descriptions-item>
         <el-descriptions-item label="任务备注" :span="2">{{ planDetail.taskRemark || '-' }}</el-descriptions-item>
         <el-descriptions-item v-if="planDetail.airspaceRejectReason" label="校验说明" :span="2">

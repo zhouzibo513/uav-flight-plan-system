@@ -308,13 +308,103 @@
         </el-card>
       </div>
     </div>
+
+    <!-- 编辑资料弹窗 -->
+    <el-dialog
+      v-model="showEditDialog"
+      title="编辑个人资料"
+      width="600px"
+      :close-on-click-modal="false"
+      class="modern-dialog"
+    >
+      <el-form :model="editForm" label-width="100px" class="edit-form">
+        <el-form-item label="真实姓名">
+          <el-input v-model="editForm.realName" placeholder="请输入真实姓名" />
+        </el-form-item>
+        <el-form-item label="联系电话">
+          <el-input v-model="editForm.phone" placeholder="请输入联系电话" />
+        </el-form-item>
+        <el-form-item label="邮箱">
+          <el-input v-model="editForm.email" placeholder="请输入邮箱" />
+        </el-form-item>
+        <el-form-item label="所属部门">
+          <el-input v-model="editForm.department" placeholder="请输入所属部门" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showEditDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleSaveProfile">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 修改密码弹窗 -->
+    <el-dialog
+      v-model="showPasswordDialog"
+      title="修改密码"
+      width="500px"
+      :close-on-click-modal="false"
+      class="modern-dialog"
+    >
+      <el-form :model="passwordForm" label-width="100px" class="edit-form">
+        <el-form-item label="当前密码">
+          <el-input v-model="passwordForm.oldPassword" type="password" placeholder="请输入当前密码" show-password />
+        </el-form-item>
+        <el-form-item label="新密码">
+          <el-input v-model="passwordForm.newPassword" type="password" placeholder="请输入新密码" show-password />
+        </el-form-item>
+        <el-form-item label="确认密码">
+          <el-input v-model="passwordForm.confirmPassword" type="password" placeholder="请再次输入新密码" show-password />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showPasswordDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleChangePassword">确认修改</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 设置弹窗 -->
+    <el-dialog
+      v-model="showSettingsDialog"
+      title="账号设置"
+      width="500px"
+      :close-on-click-modal="false"
+      class="modern-dialog"
+    >
+      <div class="settings-content">
+        <div class="setting-item">
+          <div class="setting-info">
+            <strong>消息通知</strong>
+            <p>接收系统通知和审批提醒</p>
+          </div>
+          <el-switch v-model="settings.notifications" />
+        </div>
+        <div class="setting-item">
+          <div class="setting-info">
+            <strong>邮件提醒</strong>
+            <p>通过邮件接收重要通知</p>
+          </div>
+          <el-switch v-model="settings.emailAlerts" />
+        </div>
+        <div class="setting-item">
+          <div class="setting-info">
+            <strong>登录验证</strong>
+            <p>登录时需要二次验证</p>
+          </div>
+          <el-switch v-model="settings.twoFactorAuth" />
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="showSettingsDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleSaveSettings">保存设置</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { 
-  Edit, Setting, CircleCheck, User, OfficeBuilding, 
+import { computed, reactive, ref, watch } from 'vue'
+import {
+  Edit, Setting, CircleCheck, User, OfficeBuilding,
   DocumentChecked, CircleCheckFilled, TrendCharts, Connection,
   UserFilled, Avatar, Phone, Message, Star, Lock, Check,
   Warning, Select as SelectIcon, Key, Upload
@@ -348,7 +438,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['upload-avatar'])
+const emit = defineEmits(['update-profile', 'change-password', 'upload-avatar'])
 
 const profile = ref({ ...props.profileData })
 const stats = ref({ ...props.profileStats })
@@ -366,6 +456,28 @@ const showSettingsDialog = ref(false)
 const showPasswordDialog = ref(false)
 const avatarInputRef = ref(null)
 const avatarLoadFailed = ref(false)
+
+// 编辑表单
+const editForm = reactive({
+  realName: '',
+  phone: '',
+  email: '',
+  department: ''
+})
+
+// 密码表单
+const passwordForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
+
+// 设置
+const settings = reactive({
+  notifications: true,
+  emailAlerts: true,
+  twoFactorAuth: false
+})
 
 const avatarLabel = computed(() => {
   const name = (profile.value.realName || profile.value.username || 'APV').trim()
@@ -390,6 +502,59 @@ const handleAvatarSelected = (event) => {
 
   emit('upload-avatar', file)
 }
+
+// 资料完整度
+const profileCompletion = computed(() => {
+  const p = profile.value
+  const fields = [p.username, p.realName, p.phone, p.email, p.department]
+  const filledCount = fields.filter(Boolean).length
+  return Math.round((filledCount / fields.length) * 100)
+})
+
+// 初始化编辑表单
+const initEditForm = () => {
+  editForm.realName = profile.value.realName || ''
+  editForm.phone = profile.value.phone || ''
+  editForm.email = profile.value.email || ''
+  editForm.department = profile.value.department || ''
+}
+
+// 保存个人资料
+const handleSaveProfile = () => {
+  emit('update-profile', { ...editForm })
+  showEditDialog.value = false
+}
+
+// 修改密码
+const handleChangePassword = () => {
+  if (!passwordForm.oldPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
+    ElMessage.warning('请填写所有字段')
+    return
+  }
+  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+    ElMessage.error('两次输入的密码不一致')
+    return
+  }
+  emit('change-password', {
+    oldPassword: passwordForm.oldPassword,
+    newPassword: passwordForm.newPassword,
+    confirmPassword: passwordForm.confirmPassword
+  })
+  showPasswordDialog.value = false
+  passwordForm.oldPassword = ''
+  passwordForm.newPassword = ''
+  passwordForm.confirmPassword = ''
+}
+
+// 保存设置
+const handleSaveSettings = () => {
+  ElMessage.success('设置保存成功')
+  showSettingsDialog.value = false
+}
+
+watch(showEditDialog, (val) => {
+  if (val) initEditForm()
+})
 
 watch(
   () => props.avatarUrl,

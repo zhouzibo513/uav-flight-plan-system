@@ -21,8 +21,10 @@
             <el-option label="待审批" :value="1" />
             <el-option label="已通过" :value="2" />
             <el-option label="已驳回" :value="3" />
-            <el-option label="飞行中" :value="4" />
-            <el-option label="结束" :value="5" />
+            <el-option label="退回补充" :value="4" />
+            <el-option label="同步" :value="5" />
+            <el-option label="监控中" :value="6" />
+            <el-option label="完成" :value="7" />
           </el-select>
         </el-form-item>
         <el-form-item>

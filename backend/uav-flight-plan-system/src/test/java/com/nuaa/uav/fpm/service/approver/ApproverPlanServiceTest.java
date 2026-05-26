@@ -146,7 +146,7 @@ class ApproverPlanServiceTest {
     // 分页查询待审批计划-空列表时，应返回空分页结果
     @Test
     void pagePendingPlans_shouldReturnEmptyWhenNoData() {
-        when(flightPlanMapper.countPendingPlansForApprover(null, null, null)).thenReturn(0L);
+        when(flightPlanMapper.countPendingPlansForApprover(null, null, null, null)).thenReturn(0L);
 
         var result = approverPlanService.pagePendingPlans(1, 10, null, null, null);
 
@@ -157,8 +157,8 @@ class ApproverPlanServiceTest {
     // 分页查询待审批计划-带风险等级筛选高风险(高度>150)
     @Test
     void pagePendingPlans_shouldFilterByHighRisk() {
-        when(flightPlanMapper.countPendingPlansForApprover(null, null, 150.0)).thenReturn(2L);
-        when(flightPlanMapper.findPendingPlansForApprover(null, null, 150.0, 0L, 10))
+        when(flightPlanMapper.countPendingPlansForApprover(null, null, 150.0, null)).thenReturn(2L);
+        when(flightPlanMapper.findPendingPlansForApprover(null, null, 150.0, null, 0L, 10))
                 .thenReturn(List.of(new PendingPlanVO(), new PendingPlanVO()));
 
         var result = approverPlanService.pagePendingPlans(1, 10, null, null, "高风险");
