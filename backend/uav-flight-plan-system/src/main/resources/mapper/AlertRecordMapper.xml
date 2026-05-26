@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.AlertRecordMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="alertId">
+        INSERT INTO alert_record (
+            plan_id, uav_code, alert_type, alert_detail, handle_status,
+            trigger_time, resolve_time, processor, resolve_remark
+        ) VALUES (
+            #{planId}, #{uavCode}, #{alertType}, #{alertDetail}, #{handleStatus},
+            #{triggerTime}, #{resolveTime}, #{processor}, #{resolveRemark}
+        )
+    </insert>
+
+    <update id="updateHandleStatus">
+        UPDATE alert_record
+        SET handle_status = #{handleStatus},
+            resolve_time = IF(#{handleStatus} = 2, NOW(), resolve_time),
+            processor = #{processor},
+            resolve_remark = #{resolveRemark}
+        WHERE alert_id = #{alertId}
+    </update>
+
+    <select id="findById" resultType="com.nuaa.uav.fpm.entity.AlertRecord">
+        SELECT a.alert_id AS alertId,
+               a.plan_id AS planId,
+               a.uav_code AS uavCode,
+               a.alert_type AS alertType,
+               a.alert_detail AS alertDetail,
+               a.handle_status AS handleStatus,
+               a.trigger_time AS triggerTime,
+               a.resolve_time AS resolveTime,
+               a.processor,
+               a.resolve_remark AS resolveRemark,
+               fp.plan_no AS planNo
+        FROM alert_record a
+        LEFT JOIN flight_plan fp ON a.plan_id = fp.plan_id
+        WHERE a.alert_id = #{alertId}
+    </select>
+
+    <select id="pageAlerts" resultType="com.nuaa.uav.fpm.entity.AlertRecord">
+        SELECT a.alert_id AS alertId,
+               a.plan_id AS planId,
+               a.uav_code AS uavCode,
+               a.alert_type AS alertType,
+               a.alert_detail AS alertDetail,
+               a.handle_status AS handleStatus,
+               a.trigger_time AS triggerTime,
+               a.resolve_time AS resolveTime,
+               a.processor,
+               a.resolve_remark AS resolveRemark,
+               fp.plan_no AS planNo
+        FROM alert_record a
+        LEFT JOIN flight_plan fp ON a.plan_id = fp.plan_id
+        <where>
+            <if test="alertType != null">
+                AND a.alert_type = #{alertType}
+            </if>
+            <if test="uavCode != null and uavCode != ''">
+                AND a.uav_code LIKE CONCAT('%', #{uavCode}, '%')
+            </if>
+            <if test="handleStatus != null">
+                AND a.handle_status = #{handleStatus}
+            </if>
+            <if test="startTime != null and startTime != ''">
+                AND a.trigger_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND a.trigger_time &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY a.trigger_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countAlerts" resultType="long">
+        SELECT COUNT(1)
+        FROM alert_record a
+        <where>
+            <if test="alertType != null">
+                AND a.alert_type = #{alertType}
+            </if>
+            <if test="uavCode != null and uavCode != ''">
+                AND a.uav_code LIKE CONCAT('%', #{uavCode}, '%')
+            </if>
+            <if test="handleStatus != null">
+                AND a.handle_status = #{handleStatus}
+            </if>
+            <if test="startTime != null and startTime != ''">
+                AND a.trigger_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND a.trigger_time &lt;= #{endTime}
+            </if>
+        </where>
+    </select>
+
+    <select id="countByHandleStatus" resultType="long">
+        SELECT COUNT(1) FROM alert_record WHERE handle_status = #{handleStatus}
+    </select>
+
+    <select id="countUnresolvedByPlanAndType" resultType="int">
+        SELECT COUNT(1) FROM alert_record
+        WHERE plan_id = #{planId}
+          AND alert_type = #{alertType}
+          AND handle_status = 0
+    </select>
+
+</mapper>

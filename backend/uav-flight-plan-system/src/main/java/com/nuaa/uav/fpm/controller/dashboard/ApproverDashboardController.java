@@ -35,9 +35,9 @@ public class ApproverDashboardController {
         Object principal = authentication.getPrincipal();
         Long userId = null;
         String role = null;
-        if (principal instanceof AuthenticatedUser) {
-            userId = ((AuthenticatedUser) principal).getUserId();
-            role = ((AuthenticatedUser) principal).getRole();
+        if (principal instanceof AuthenticatedUser au) {
+            userId = au.getUserId();
+            role = au.getRole();
         }
         if (userId == null) return Result.error(401, "未认证");
         if (role == null) {
@@ -47,8 +47,7 @@ public class ApproverDashboardController {
             return Result.error(403, "角色不匹配");
         }
         Object obj = dashboardService.getStats(userId, role);
-        if (obj instanceof ApproverDashboard) {
-            ApproverDashboard dto = (ApproverDashboard) obj;
+        if (obj instanceof ApproverDashboard dto) {
             return Result.ok(DashboardConverter.toApproverVO(dto));
         } else if (obj == null) {
             return Result.ok(new ApproverDashboardVO());

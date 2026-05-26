@@ -50,7 +50,7 @@ public class OperationLogAspect {
         try {
             result = joinPoint.proceed();
             userId = extractUserId(joinPoint.getArgs(), result);
-            if (result instanceof Result<?> response && !Integer.valueOf(200).equals(response.getCode())) {
+            if (result instanceof Result<?> response && (response.getCode() == null || response.getCode() != 200)) {
                 status = "FAIL";
             }
             return result;

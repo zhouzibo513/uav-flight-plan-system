@@ -1,112 +1,51 @@
 <template>
   <div class="monitor-history">
-    <!-- 筛选栏 -->
-    <el-card class="filter-card" shadow="never">
-      <div class="filter-row">
-        <el-form :inline="true" :model="filters" @submit.prevent>
-          <el-form-item label="时间范围">
-            <el-date-picker
-              v-model="filters.dateRange"
-              type="daterange"
-              range-separator="至"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
-              value-format="YYYY-MM-DD"
-            />
-          </el-form-item>
-          <el-form-item label="无人机编号">
-            <el-input v-model="filters.uavCode" placeholder="请输入无人机编号" clearable style="width: 160px" />
-          </el-form-item>
-          <el-form-item label="计划编号">
-            <el-input v-model="filters.planNo" placeholder="请输入计划编号" clearable style="width: 160px" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="searchHistory">
-              <el-icon><Search /></el-icon>
-              查询
-            </el-button>
-            <el-button @click="resetFilters">
-              <el-icon><RefreshLeft /></el-icon>
-              重置
-            </el-button>
-          </el-form-item>
-        </el-form>
-      </div>
-    </el-card>
-
-    <!-- 历史任务列表 -->
+    <!-- 飞行记录表格 -->
     <el-card class="history-list-card" shadow="never">
       <template #header>
         <div class="card-header">
-          <span>历史飞行任务</span>
+          <span>已完成飞行记录</span>
+          <el-button type="primary" size="small" @click="fetchCompletedPlans" :loading="loading">
+            <el-icon><Refresh /></el-icon>
+            刷新
+          </el-button>
         </div>
       </template>
-      
-      <el-table :data="filteredTasks" stripe v-loading="loading" @row-click="selectTask" class="history-table">
+
+      <el-table :data="completedPlans" stripe v-loading="loading" class="history-table">
+        <el-table-column prop="planId" label="计划ID" width="80" />
         <el-table-column prop="planNo" label="计划编号" width="150" />
         <el-table-column prop="planName" label="任务名称" min-width="160" />
         <el-table-column prop="uavCode" label="无人机编号" width="120" />
-        <el-table-column prop="startTime" label="开始时间" width="160" />
-        <el-table-column prop="endTime" label="结束时间" width="160" />
-        <el-table-column label="飞行时长" width="100">
+        <el-table-column prop="taskTypeName" label="任务类型" width="90" />
+        <el-table-column prop="flightHeight" label="飞行高度(m)" width="110" />
+        <el-table-column prop="updateTime" label="完成时间" width="170" />
+        <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            {{ row.duration }}
-          </template>
-        </el-table-column>
-        <el-table-column label="异常次数" width="100" align="center">
-          <template #default="{ row }">
-            <span :class="row.alertCount > 0 ? 'text-danger' : ''">{{ row.alertCount }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right" align="center">
-          <template #default="{ row }">
-            <div class="action-buttons">
-              <el-button type="primary" size="small" @click.stop="playbackTask(row)">
-                <el-icon><VideoPlay /></el-icon>
-                <span>轨迹回放</span>
-              </el-button>
-              <el-button type="success" size="small" @click.stop="exportTaskData(row)">
-                <el-icon><Download /></el-icon>
-                <span>导出数据</span>
-              </el-button>
-              <el-button type="info" size="small" @click.stop="generateReport(row)">
-                <el-icon><Document /></el-icon>
-                <span>生成报告</span>
-              </el-button>
-            </div>
+            <el-button type="primary" size="small" @click="openPlayback(row)">
+              <el-icon><VideoPlay /></el-icon>
+              轨迹回放
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
 
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="pagination.pageNum"
-          v-model:page-size="pagination.pageSize"
-          :page-sizes="[10, 20, 50]"
-          :total="pagination.total"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <el-empty v-if="!loading && completedPlans.length === 0" description="暂无已完成的飞行记录" />
     </el-card>
 
     <!-- 轨迹回放弹窗 -->
     <el-dialog
       v-model="playbackVisible"
       title="飞行轨迹回放"
-      width="900px"
+      width="960px"
       :close-on-click-modal="false"
+      destroy-on-close
+      @opened="initPlaybackMap"
+      @closed="cleanupPlaybackMap"
       class="playback-dialog"
     >
       <div class="playback-container">
-        <div class="playback-map" ref="playbackMapRef">
-          <div class="map-placeholder">
-            <el-icon :size="48"><Location /></el-icon>
-            <span>轨迹回放地图区域</span>
-            <p style="font-size: 12px; color: #94a3b8; margin-top: 8px;">（实际项目需接入地图API）</p>
-          </div>
-        </div>
+        <div class="playback-map" ref="playbackMapRef" id="playback-map"></div>
         <div class="playback-controls">
           <div class="task-info">
             <div class="info-item">
@@ -118,27 +57,36 @@
               <span class="value">{{ currentTask?.planName }}</span>
             </div>
             <div class="info-item">
-              <span class="label">飞行时间：</span>
-              <span class="value">{{ currentTask?.startTime }} ~ {{ currentTask?.endTime }}</span>
+              <span class="label">轨迹点数：</span>
+              <span class="value">{{ trajectoryData.length }}</span>
             </div>
           </div>
           <div class="playback-slider">
-            <el-slider v-model="playbackProgress" :format-tooltip="formatTooltip" @change="seekPlayback" />
-            <div class="time-display">{{ currentPlaybackTime }} / {{ totalDuration }}</div>
+            <el-slider
+              v-model="playbackIndex"
+              :min="0"
+              :max="trajectoryData.length - 1"
+              :disabled="trajectoryData.length === 0"
+              :format-tooltip="(val) => `点 ${val + 1}/${trajectoryData.length}`"
+              @change="seekPlayback"
+            />
+            <div class="time-display" v-if="currentPoint">
+              高度: {{ currentPoint.height }}m | 速度: {{ currentPoint.speed }}m/s | 电量: {{ currentPoint.battery }}%
+            </div>
           </div>
           <div class="playback-buttons">
             <el-button-group>
-              <el-button @click="rewind">
+              <el-button @click="stepBackward" :disabled="playbackIndex <= 0">
                 <el-icon><DArrowLeft /></el-icon>
               </el-button>
-              <el-button :type="isPlaying ? 'primary' : 'default'" @click="togglePlayback">
+              <el-button :type="isPlaying ? 'primary' : 'default'" @click="togglePlayback" :disabled="trajectoryData.length === 0">
                 <el-icon><component :is="isPlaying ? 'VideoPause' : 'VideoPlay'" /></el-icon>
                 {{ isPlaying ? '暂停' : '播放' }}
               </el-button>
-              <el-button @click="forward">
+              <el-button @click="stepForward" :disabled="playbackIndex >= trajectoryData.length - 1">
                 <el-icon><DArrowRight /></el-icon>
               </el-button>
-              <el-button @click="speedChange">
+              <el-button @click="cycleSpeed">
                 {{ speed }}x
               </el-button>
             </el-button-group>
@@ -146,257 +94,265 @@
         </div>
       </div>
     </el-dialog>
-
-    <!-- 报告生成弹窗 -->
-    <el-dialog
-      v-model="reportVisible"
-      title="生成监控报告"
-      width="550px"
-    >
-      <el-form :model="reportForm" label-width="100px">
-        <el-form-item label="报告名称">
-          <el-input v-model="reportForm.name" placeholder="请输入报告名称" />
-        </el-form-item>
-        <el-form-item label="报告模板">
-          <el-radio-group v-model="reportForm.template">
-            <el-radio label="standard">标准模板</el-radio>
-            <el-radio label="detailed">详细模板</el-radio>
-            <el-radio label="summary">简报模板</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="包含内容">
-          <el-checkbox-group v-model="reportForm.includes">
-            <el-checkbox label="track">飞行轨迹图</el-checkbox>
-            <el-checkbox label="chart">数据曲线图</el-checkbox>
-            <el-checkbox label="alert">告警记录</el-checkbox>
-            <el-checkbox label="summary">统计摘要</el-checkbox>
-          </el-checkbox-group>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="reportVisible = false">取消</el-button>
-        <el-button type="primary" @click="generateReportSubmit">生成报告</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search, RefreshLeft, Location, DArrowLeft, DArrowRight, VideoPlay, VideoPause, Download, Document } from '@element-plus/icons-vue'
+import { Refresh, VideoPlay, VideoPause, DArrowLeft, DArrowRight } from '@element-plus/icons-vue'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { getCompletedPlans, getTrajectory } from '@/api/monitor'
+
+// 修复 Leaflet 默认图标
+delete L.Icon.Default.prototype._getIconUrl
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+})
+
+const GAODE_TILE_URL = 'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
 
 const loading = ref(false)
-
-// 筛选条件
-const filters = reactive({
-  dateRange: [],
-  uavCode: '',
-  planNo: ''
-})
-
-// 分页
-const pagination = reactive({
-  pageNum: 1,
-  pageSize: 20,
-  total: 0
-})
-
-// 原始历史任务数据
-const allHistoryTasks = ref([
-  { planNo: 'FP202405001', planName: '电力巡检-江宁线', uavCode: 'UAV-001', startTime: '2024-05-18 09:00:00', endTime: '2024-05-18 10:30:00', duration: '1.5h', alertCount: 2 },
-  { planNo: 'FP202405002', planName: '航拍测绘-滨湖区', uavCode: 'UAV-003', startTime: '2024-05-18 10:00:00', endTime: '2024-05-18 11:45:00', duration: '1.75h', alertCount: 0 },
-  { planNo: 'FP202405003', planName: '物流配送-园区线', uavCode: 'UAV-005', startTime: '2024-05-17 14:00:00', endTime: '2024-05-17 15:20:00', duration: '1.33h', alertCount: 1 },
-  { planNo: 'FP202405004', planName: '农业植保-农田区', uavCode: 'UAV-002', startTime: '2024-05-17 08:30:00', endTime: '2024-05-17 10:00:00', duration: '1.5h', alertCount: 0 },
-  { planNo: 'FP202405005', planName: '环境监测-湖泊区', uavCode: 'UAV-004', startTime: '2024-05-16 13:00:00', endTime: '2024-05-16 14:45:00', duration: '1.75h', alertCount: 1 },
-  { planNo: 'FP202405006', planName: '电力巡检-浦口线', uavCode: 'UAV-001', startTime: '2024-05-15 09:00:00', endTime: '2024-05-15 11:00:00', duration: '2.0h', alertCount: 0 },
-  { planNo: 'FP202405007', planName: '航拍测绘-玄武湖', uavCode: 'UAV-003', startTime: '2024-05-14 13:30:00', endTime: '2024-05-14 15:30:00', duration: '2.0h', alertCount: 1 },
-  { planNo: 'FP202405008', planName: '物流配送-江宁线', uavCode: 'UAV-005', startTime: '2024-05-14 10:00:00', endTime: '2024-05-14 11:20:00', duration: '1.33h', alertCount: 0 }
-])
-
-// 筛选后的任务列表
-const filteredTasks = ref([])
-
-// 执行筛选
-const applyFilter = () => {
-  let result = [...allHistoryTasks.value]
-  
-  // 时间范围筛选
-  if (filters.dateRange && filters.dateRange.length === 2) {
-    const startDate = filters.dateRange[0]
-    const endDate = filters.dateRange[1]
-    result = result.filter(item => {
-      const itemDate = item.startTime.split(' ')[0]
-      return itemDate >= startDate && itemDate <= endDate
-    })
-  }
-  
-  // 无人机编号筛选（模糊匹配）
-  if (filters.uavCode && filters.uavCode.trim()) {
-    const keyword = filters.uavCode.trim().toLowerCase()
-    result = result.filter(item => item.uavCode.toLowerCase().includes(keyword))
-  }
-  
-  // 计划编号筛选（模糊匹配）
-  if (filters.planNo && filters.planNo.trim()) {
-    const keyword = filters.planNo.trim().toLowerCase()
-    result = result.filter(item => item.planNo.toLowerCase().includes(keyword))
-  }
-  
-  return result
-}
-
-// 加载数据
-const loadHistory = () => {
-  loading.value = true
-  setTimeout(() => {
-    const filtered = applyFilter()
-    filteredTasks.value = filtered
-    pagination.total = filtered.length
-    pagination.pageNum = 1
-    loading.value = false
-  }, 300)
-}
-
-// 搜索
-const searchHistory = () => {
-  loadHistory()
-  setTimeout(() => {
-    ElMessage.success(`查询完成，共找到 ${filteredTasks.value.length} 条记录`)
-  }, 350)
-}
-
-// 重置筛选条件
-const resetFilters = () => {
-  filters.dateRange = []
-  filters.uavCode = ''
-  filters.planNo = ''
-  loadHistory()
-  ElMessage.success('已重置筛选条件')
-}
-
-// 选择任务
-const selectTask = (row) => {
-  currentTask.value = row
-}
+const completedPlans = ref([])
 
 // 回放相关
 const playbackVisible = ref(false)
 const currentTask = ref(null)
-const playbackProgress = ref(0)
+const trajectoryData = ref([])
+const playbackIndex = ref(0)
 const isPlaying = ref(false)
 const speed = ref(1)
+
+let playbackMap = null
 let playbackTimer = null
+let greyPolyline = null
+let activePolyline = null
+let droneMarker = null
+const playbackMapRef = ref(null)
 
-// 报告相关
-const reportVisible = ref(false)
-const currentReportTask = ref(null)
-const reportForm = reactive({
-  name: '',
-  template: 'standard',
-  includes: ['track', 'chart', 'alert', 'summary']
+const currentPoint = computed(() => {
+  if (trajectoryData.value.length === 0) return null
+  return trajectoryData.value[playbackIndex.value] || null
 })
 
-// 计算属性
-const totalDuration = '01:30:00'
-const currentPlaybackTime = computed(() => {
-  const totalSeconds = 90 * 60
-  const currentSeconds = Math.floor(totalSeconds * playbackProgress.value / 100)
-  const minutes = Math.floor(currentSeconds / 60)
-  const seconds = currentSeconds % 60
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:00`
-})
-
-// 轨迹回放
-const playbackTask = (task) => {
-  currentTask.value = task
-  playbackProgress.value = 0
-  isPlaying.value = false
-  playbackVisible.value = true
-  if (playbackTimer) clearInterval(playbackTimer)
+// 获取已完成计划
+const fetchCompletedPlans = async () => {
+  loading.value = true
+  try {
+    const data = await getCompletedPlans()
+    completedPlans.value = data || []
+  } catch (e) {
+    console.error('获取已完成计划失败:', e)
+    ElMessage.error('获取飞行记录失败')
+  } finally {
+    loading.value = false
+  }
 }
 
+// 打开回放弹窗：先加载轨迹，再打开弹窗（避免弹窗打开时数据为空）
+const openPlayback = async (plan) => {
+  currentTask.value = plan
+  playbackIndex.value = 0
+  isPlaying.value = false
+  trajectoryData.value = []
+
+  // 先加载轨迹数据
+  try {
+    const points = await getTrajectory(plan.planId)
+    trajectoryData.value = points || []
+  } catch (e) {
+    console.error('获取轨迹失败:', e)
+    ElMessage.error('获取轨迹数据失败')
+    return
+  }
+
+  if (trajectoryData.value.length === 0) {
+    ElMessage.warning('该计划没有轨迹数据')
+    return
+  }
+
+  // 数据就绪后再打开弹窗
+  playbackVisible.value = true
+}
+
+// 关闭弹窗时清理地图实例
+const cleanupPlaybackMap = () => {
+  if (playbackTimer) clearInterval(playbackTimer)
+  isPlaying.value = false
+  if (playbackMap) {
+    playbackMap.remove()
+    playbackMap = null
+  }
+  greyPolyline = null
+  activePolyline = null
+  droneMarker = null
+}
+
+// 初始化回放地图（弹窗 @opened 时调用，此时 trajectoryData 已有数据）
+const initPlaybackMap = async () => {
+  await nextTick()
+
+  const container = document.getElementById('playback-map')
+  if (!container) return
+
+  // 销毁旧地图
+  if (playbackMap) {
+    playbackMap.remove()
+    playbackMap = null
+  }
+  greyPolyline = null
+  activePolyline = null
+  droneMarker = null
+
+  playbackMap = L.map('playback-map').setView([32.060255, 118.796877], 13)
+
+  L.tileLayer(GAODE_TILE_URL, {
+    attribution: '&copy; 高德地图',
+    maxZoom: 18,
+    minZoom: 3
+  }).addTo(playbackMap)
+
+  L.control.scale({ metric: true, imperial: false }).addTo(playbackMap)
+
+  // 延迟确保容器尺寸正确
+  setTimeout(() => { if (playbackMap) playbackMap.invalidateSize() }, 100)
+  setTimeout(() => { if (playbackMap) playbackMap.invalidateSize() }, 500)
+
+  // 绘制完整轨迹线（灰色背景）
+  if (trajectoryData.value.length >= 2) {
+    const allLatlngs = trajectoryData.value.map(p => [Number(p.latitude), Number(p.longitude)])
+
+    greyPolyline = L.polyline(allLatlngs, {
+      color: '#94a3b8',
+      weight: 3,
+      opacity: 0.6,
+      dashArray: '5, 8'
+    }).addTo(playbackMap)
+
+    // 适配视野
+    playbackMap.fitBounds(greyPolyline.getBounds(), { padding: [30, 30] })
+
+    // 绘制已走过轨迹（初始无）及无人机标记
+    playbackIndex.value = 0
+    updatePlaybackMarker()
+  }
+}
+
+// 更新回放标记
+const updatePlaybackMarker = () => {
+  if (!playbackMap || trajectoryData.value.length === 0) return
+
+  const idx = playbackIndex.value
+  const pt = trajectoryData.value[idx]
+  if (!pt) return
+
+  const latlng = [Number(pt.latitude), Number(pt.longitude)]
+
+  // 更新已走过的轨迹（蓝色）
+  if (activePolyline) playbackMap.removeLayer(activePolyline)
+  const walked = trajectoryData.value.slice(0, idx + 1).map(p => [Number(p.latitude), Number(p.longitude)])
+  activePolyline = L.polyline(walked, {
+    color: '#3b82f6',
+    weight: 4,
+    opacity: 0.9
+  }).addTo(playbackMap)
+
+  // 更新无人机标记
+  if (droneMarker) playbackMap.removeLayer(droneMarker)
+  droneMarker = L.marker(latlng, {
+    icon: L.divIcon({
+      html: `<div style="background:#3b82f6;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);font-size:10px;color:white;">✈</div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    })
+  }).addTo(playbackMap)
+    .bindPopup(`
+      点 ${idx + 1}/${trajectoryData.value.length}<br/>
+      高度: ${pt.height}m<br/>
+      速度: ${pt.speed}m/s<br/>
+      电量: ${pt.battery}%
+    `)
+
+  // 平移地图跟随
+  playbackMap.panTo(latlng, { animate: false })
+}
+
+// 播放控制
 const togglePlayback = () => {
+  if (trajectoryData.value.length === 0) return
   isPlaying.value = !isPlaying.value
   if (isPlaying.value) {
     playbackTimer = setInterval(() => {
-      if (playbackProgress.value >= 100) {
+      if (playbackIndex.value >= trajectoryData.value.length - 1) {
         isPlaying.value = false
         clearInterval(playbackTimer)
-      } else {
-        playbackProgress.value += speed.value
+        return
       }
-    }, 100)
+      playbackIndex.value++
+      updatePlaybackMarker()
+    }, 200 / speed.value)
   } else {
     if (playbackTimer) clearInterval(playbackTimer)
   }
 }
 
-const rewind = () => {
-  playbackProgress.value = Math.max(0, playbackProgress.value - 5)
+const stepForward = () => {
+  if (playbackIndex.value < trajectoryData.value.length - 1) {
+    playbackIndex.value++
+    updatePlaybackMarker()
+  }
 }
 
-const forward = () => {
-  playbackProgress.value = Math.min(100, playbackProgress.value + 5)
+const stepBackward = () => {
+  if (playbackIndex.value > 0) {
+    playbackIndex.value--
+    updatePlaybackMarker()
+  }
 }
 
-const speedChange = () => {
+const cycleSpeed = () => {
   const speeds = [1, 2, 4, 0.5]
-  const currentIndex = speeds.indexOf(speed.value)
-  speed.value = speeds[(currentIndex + 1) % speeds.length]
+  const idx = speeds.indexOf(speed.value)
+  speed.value = speeds[(idx + 1) % speeds.length]
+  if (isPlaying.value) {
+    // 重启定时器以应用新速度
+    if (playbackTimer) clearInterval(playbackTimer)
+    playbackTimer = setInterval(() => {
+      if (playbackIndex.value >= trajectoryData.value.length - 1) {
+        isPlaying.value = false
+        clearInterval(playbackTimer)
+        return
+      }
+      playbackIndex.value++
+      updatePlaybackMarker()
+    }, 200 / speed.value)
+  }
 }
 
-const seekPlayback = (value) => {
-  playbackProgress.value = value
+const seekPlayback = (val) => {
+  playbackIndex.value = val
+  updatePlaybackMarker()
 }
 
-const formatTooltip = (val) => {
-  return `${Math.round(val)}%`
-}
+onMounted(() => {
+  fetchCompletedPlans()
+})
 
-// 导出数据
-const exportTaskData = (task) => {
-  ElMessage.success(`正在导出任务 ${task.planNo} 的监控数据...`)
-}
-
-// 生成报告
-const generateReport = (task) => {
-  currentReportTask.value = task
-  reportForm.name = `${task.planNo}_监控报告`
-  reportVisible.value = true
-}
-
-const generateReportSubmit = () => {
-  ElMessage.success(`报告 "${reportForm.name}" 生成中...`)
-  reportVisible.value = false
-}
-
-// 分页
-const handleSizeChange = (val) => {
-  pagination.pageSize = val
-}
-
-const handlePageChange = (val) => {
-  pagination.pageNum = val
-}
-
-// 初始化加载
-loadHistory()
+onUnmounted(() => {
+  if (playbackTimer) clearInterval(playbackTimer)
+  if (playbackMap) {
+    playbackMap.remove()
+    playbackMap = null
+  }
+})
 </script>
 
 <style scoped>
 .monitor-history {
   padding: 0;
-}
-
-.filter-card {
-  border-radius: 16px;
-  margin-bottom: 20px;
-  border: 1px solid #e2e8f0;
-}
-
-.filter-card :deep(.el-card__body) {
-  padding: 16px;
 }
 
 .history-list-card {
@@ -405,48 +361,13 @@ loadHistory()
 }
 
 .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-weight: 700;
   color: #1e293b;
 }
 
-.text-danger {
-  color: #ef4444;
-  font-weight: 600;
-}
-
-.pagination-container {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* 操作按钮样式 */
-.action-buttons {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  align-items: center;
-}
-
-.action-buttons .el-button {
-  padding: 6px 0;
-  font-size: 12px;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  flex: 1;
-  min-width: 72px;
-  justify-content: center;
-}
-
-.action-buttons .el-button .el-icon {
-  margin-right: 2px;
-}
-
-.action-buttons .el-button:hover {
-  transform: translateY(-1px);
-}
-
-/* 表格样式优化 */
 .history-table :deep(.el-table__header th) {
   background: #f8fafc;
   color: #475569;
@@ -455,14 +376,13 @@ loadHistory()
 
 .history-table :deep(.el-table__row) {
   cursor: pointer;
-  transition: background 0.2s;
 }
 
 .history-table :deep(.el-table__row:hover) {
   background: #f8fafc;
 }
 
-/* 轨迹回放弹窗样式 */
+/* 回放弹窗 */
 .playback-container {
   display: flex;
   flex-direction: column;
@@ -470,20 +390,16 @@ loadHistory()
 }
 
 .playback-map {
-  height: 420px;
-  background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+  width: 100%;
+  height: 440px;
   border-radius: 12px;
   overflow: hidden;
+  border: 1px solid #e2e8f0;
 }
 
-.map-placeholder {
+.playback-map :deep(.leaflet-container) {
+  width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: #64748b;
 }
 
 .playback-controls {

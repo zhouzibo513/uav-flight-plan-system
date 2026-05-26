@@ -24,17 +24,12 @@ public class DashboardService {
 
     public Object getStats(Long userId, String role) {
         if (role == null) role = "operator";
-        switch (role.toLowerCase()) {
-            case "operator":
-                return operatorDashboardService.getStats(userId);
-            case "approver":
-                return approverDashboardService.getStats(userId);
-            case "admin":
-                return adminDashboardService.getStats(userId);
-            case "monitor":
-                return monitorDashboardService.getStats(userId);
-            default:
-                return operatorDashboardService.getStats(userId);
-        }
+        return switch (role.toLowerCase()) {
+            case "operator" -> operatorDashboardService.getStats(userId);
+            case "approver" -> approverDashboardService.getStats(userId);
+            case "admin" -> adminDashboardService.getStats(userId);
+            case "monitor" -> monitorDashboardService.getStats(userId);
+            default -> operatorDashboardService.getStats(userId);
+        };
     }
 }

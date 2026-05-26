@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nuaa.uav.fpm.mapper.MonitorDataMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO monitor_data (
+            plan_id, uav_code, longitude, latitude, height,
+            speed, heading, battery, signal_strength, status,
+            receive_time, create_time
+        ) VALUES (
+            #{planId}, #{uavCode}, #{longitude}, #{latitude}, #{height},
+            #{speed}, #{heading}, #{battery}, #{signalStrength}, #{status},
+            #{receiveTime}, #{createTime}
+        )
+    </insert>
+
+    <select id="findLatestByPlanId" resultType="com.nuaa.uav.fpm.entity.MonitorData">
+        SELECT id, plan_id AS planId, uav_code AS uavCode,
+               longitude, latitude, height, speed, heading,
+               battery, signal_strength AS signalStrength, status,
+               receive_time AS receiveTime, create_time AS createTime
+        FROM monitor_data
+        WHERE plan_id = #{planId}
+        ORDER BY receive_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="findTrajectoryByPlanId" resultType="com.nuaa.uav.fpm.dto.simulation.TrajectoryPointVO">
+        SELECT longitude, latitude, height, speed, heading, battery, status, receive_time AS receiveTime
+        FROM monitor_data
+        WHERE plan_id = #{planId}
+        ORDER BY receive_time ASC
+    </select>
+
+    <select id="countByPlanId" resultType="long">
+        SELECT COUNT(1) FROM monitor_data WHERE plan_id = #{planId}
+    </select>
+
+</mapper>

@@ -42,13 +42,12 @@ public class OperatorDashboardController {
         Long userId = null;
         // 优先从 principal 读取用户信息（如果 JwtAuthenticationFilter 已将 AuthenticatedUser 放入）
         if (principal != null) {
-            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser) {
-                var au = (com.nuaa.uav.fpm.security.AuthenticatedUser) principal;
+            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser au) {
                 userId = au.getUserId();
                 // 优先使用 token 中的 role
                 actualRole = au.getRole();
-            } else if (principal instanceof String) {
-                var user = userMapper.findByUsername((String) principal);
+            } else if (principal instanceof String username) {
+                var user = userMapper.findByUsername(username);
                 if (user != null) userId = user.getUserId();
             }
         }
@@ -65,8 +64,7 @@ public class OperatorDashboardController {
         }
 
         Object obj = dashboardService.getStats(userId, actualRole);
-        if (obj instanceof OperatorDashboard) {
-            OperatorDashboard dto = (OperatorDashboard) obj;
+        if (obj instanceof OperatorDashboard dto) {
             return Result.ok(DashboardConverter.toOperatorVO(dto));
         } else if (obj == null) {
             return Result.ok(new OperatorDashboardVO());

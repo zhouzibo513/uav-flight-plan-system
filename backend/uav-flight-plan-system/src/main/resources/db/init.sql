@@ -195,10 +195,14 @@ CREATE TABLE `alert_record` (
                                 `uav_code` varchar(32) NOT NULL COMMENT '无人机编号',
                                 `alert_type` tinyint(1) NOT NULL COMMENT '1-超区域 2-超高度 3-低电量 4-信号丢失 5-故障',
                                 `alert_detail` varchar(256) DEFAULT NULL COMMENT '详情',
+                                `handle_status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '处理状态：0-未处理 1-已确认 2-已解决',
                                 `trigger_time` datetime NOT NULL COMMENT '触发时间',
-                                `resolve_time` datetime DEFAULT NULL COMMENT '解除时间',
+                                `resolve_time` datetime DEFAULT NULL COMMENT '解除/处理时间',
+                                `processor` varchar(32) DEFAULT NULL COMMENT '处理人',
+                                `resolve_remark` varchar(256) DEFAULT NULL COMMENT '处理备注',
                                 PRIMARY KEY (`alert_id`),
-                                KEY `idx_plan_trigger` (`plan_id`,`trigger_time`)
+                                KEY `idx_plan_trigger` (`plan_id`,`trigger_time`),
+                                KEY `idx_handle_status` (`handle_status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警记录表';
 
 -- =============================================

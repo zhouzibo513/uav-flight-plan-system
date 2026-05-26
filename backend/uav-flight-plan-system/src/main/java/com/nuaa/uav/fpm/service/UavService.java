@@ -58,7 +58,11 @@ public class UavService {
         Uav uav = new Uav();
         uav.setUavCode(uavCode);
         uav.setModel(model);
-        uav.setStatus(request.getStatus() != null ? request.getStatus() : 1);
+        if (request.getStatus() != null) {
+            uav.setStatus(request.getStatus());
+        } else {
+            uav.setStatus(1);
+        }
         uav.setLastInspectDate(request.getLastInspectDate());
         uav.setCreateTime(LocalDateTime.now());
 

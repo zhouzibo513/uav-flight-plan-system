@@ -422,4 +422,51 @@
         WHERE plan_id = #{planId}
     </update>
 
+    <!-- ============ 监控人员接口专用查询 ============ -->
+
+    <resultMap id="FlightPlanMap" type="com.nuaa.uav.fpm.entity.FlightPlan">
+        <id column="plan_id" property="planId"/>
+        <result column="plan_no" property="planNo"/>
+        <result column="plan_name" property="planName"/>
+        <result column="task_type" property="taskType"/>
+        <result column="flight_height" property="flightHeight"/>
+        <result column="start_time" property="startTime"/>
+        <result column="end_time" property="endTime"/>
+        <result column="uav_id" property="uavId"/>
+        <result column="pilot_id" property="pilotId"/>
+        <result column="task_remark" property="taskRemark"/>
+        <result column="status" property="status"/>
+        <result column="airspace_check_result" property="airspaceCheckResult"/>
+        <result column="airspace_reject_reason" property="airspaceRejectReason"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <select id="findApprovedPlans" resultMap="FlightPlanMap">
+        SELECT * FROM flight_plan WHERE status = 2 ORDER BY create_time DESC
+    </select>
+
+    <select id="findActivePlans" resultMap="FlightPlanMap">
+        SELECT * FROM flight_plan WHERE status = 6 ORDER BY create_time DESC
+    </select>
+
+    <select id="findById" resultMap="FlightPlanMap">
+        SELECT * FROM flight_plan WHERE plan_id = #{planId}
+    </select>
+
+    <select id="findCompletedPlans" resultMap="FlightPlanMap">
+        SELECT * FROM flight_plan WHERE status = 7 ORDER BY update_time DESC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE flight_plan
+        SET status = #{status}, update_time = NOW()
+        WHERE plan_id = #{planId}
+    </update>
+
+    <select id="findFlightAreaWkt" resultType="string">
+        SELECT ST_AsText(flight_area) FROM flight_plan WHERE plan_id = #{planId}
+    </select>
+
 </mapper>

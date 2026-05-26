@@ -46,15 +46,16 @@ public class OperatorPlanController {
 
         Long userId = null;
         String actualRole = null;
-        if (principal != null) {
-            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser) {
-                var au = (com.nuaa.uav.fpm.security.AuthenticatedUser) principal;
+        switch (principal) {
+            case com.nuaa.uav.fpm.security.AuthenticatedUser au -> {
                 userId = au.getUserId();
                 actualRole = au.getRole();
-            } else if (principal instanceof String) {
-                var user = userMapper.findByUsername((String) principal);
+            }
+            case String username -> {
+                var user = userMapper.findByUsername(username);
                 if (user != null) userId = user.getUserId();
             }
+            case null, default -> {}
         }
         if (userId == null) return Result.error(401, "未认证");
 
@@ -92,15 +93,16 @@ public class OperatorPlanController {
 
         Long userId = null;
         String actualRole = null;
-        if (principal != null) {
-            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser) {
-                var au = (com.nuaa.uav.fpm.security.AuthenticatedUser) principal;
+        switch (principal) {
+            case com.nuaa.uav.fpm.security.AuthenticatedUser au -> {
                 userId = au.getUserId();
                 actualRole = au.getRole();
-            } else if (principal instanceof String) {
-                var user = userMapper.findByUsername((String) principal);
+            }
+            case String username -> {
+                var user = userMapper.findByUsername(username);
                 if (user != null) userId = user.getUserId();
             }
+            case null, default -> {}
         }
         if (userId == null) return Result.error(401, "未认证");
 
@@ -130,15 +132,16 @@ public class OperatorPlanController {
 
         Long userId = null;
         String actualRole = null;
-        if (principal != null) {
-            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser) {
-                var au = (com.nuaa.uav.fpm.security.AuthenticatedUser) principal;
+        switch (principal) {
+            case com.nuaa.uav.fpm.security.AuthenticatedUser au -> {
                 userId = au.getUserId();
                 actualRole = au.getRole();
-            } else if (principal instanceof String) {
-                var user = userMapper.findByUsername((String) principal);
+            }
+            case String username -> {
+                var user = userMapper.findByUsername(username);
                 if (user != null) userId = user.getUserId();
             }
+            case null, default -> {}
         }
         if (userId == null) return Result.error(401, "未认证");
 
@@ -163,15 +166,16 @@ public class OperatorPlanController {
 
         Long userId = null;
         String actualRole = null;
-        if (principal != null) {
-            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser) {
-                var au = (com.nuaa.uav.fpm.security.AuthenticatedUser) principal;
+        switch (principal) {
+            case com.nuaa.uav.fpm.security.AuthenticatedUser au -> {
                 userId = au.getUserId();
                 actualRole = au.getRole();
-            } else if (principal instanceof String) {
-                var user = userMapper.findByUsername((String) principal);
+            }
+            case String username -> {
+                var user = userMapper.findByUsername(username);
                 if (user != null) userId = user.getUserId();
             }
+            case null, default -> {}
         }
         if (userId == null) return Result.error(401, "未认证");
 
@@ -201,15 +205,16 @@ public class OperatorPlanController {
 
         Long userId = null;
         String actualRole = null;
-        if (principal != null) {
-            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser) {
-                var au = (com.nuaa.uav.fpm.security.AuthenticatedUser) principal;
+        switch (principal) {
+            case com.nuaa.uav.fpm.security.AuthenticatedUser au -> {
                 userId = au.getUserId();
                 actualRole = au.getRole();
-            } else if (principal instanceof String) {
-                var user = userMapper.findByUsername((String) principal);
+            }
+            case String username -> {
+                var user = userMapper.findByUsername(username);
                 if (user != null) userId = user.getUserId();
             }
+            case null, default -> {}
         }
         if (userId == null) return Result.error(401, "未认证");
 
@@ -240,15 +245,16 @@ public class OperatorPlanController {
 
         Long userId = null;
         String actualRole = null;
-        if (principal != null) {
-            if (principal instanceof com.nuaa.uav.fpm.security.AuthenticatedUser) {
-                var au = (com.nuaa.uav.fpm.security.AuthenticatedUser) principal;
+        switch (principal) {
+            case com.nuaa.uav.fpm.security.AuthenticatedUser au -> {
                 userId = au.getUserId();
                 actualRole = au.getRole();
-            } else if (principal instanceof String) {
-                var user = userMapper.findByUsername((String) principal);
+            }
+            case String username -> {
+                var user = userMapper.findByUsername(username);
                 if (user != null) userId = user.getUserId();
             }
+            case null, default -> {}
         }
         if (userId == null) return Result.error(401, "未认证");
 

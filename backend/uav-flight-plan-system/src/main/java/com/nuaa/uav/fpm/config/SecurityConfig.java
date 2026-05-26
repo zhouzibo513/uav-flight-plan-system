@@ -50,6 +50,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/avatar/**").permitAll()
                 // 允许访问Swagger文档
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                // 允许监控人员接口（公开访问，由JWT过滤器控制）
+                .requestMatchers("/api/monitor/**").permitAll()
+                // 允许模拟飞行接口
+                .requestMatchers("/api/simulation/**").permitAll()
                 // 其他请求需要认证
                 .anyRequest().authenticated()
             );

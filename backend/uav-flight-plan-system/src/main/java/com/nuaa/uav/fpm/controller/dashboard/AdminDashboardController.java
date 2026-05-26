@@ -64,8 +64,7 @@ public class AdminDashboardController {
         }
 
         Object obj = dashboardService.getStats(userId, actualRole);
-        if (obj instanceof AdminDashboard) {
-            AdminDashboard dto = (AdminDashboard) obj;
+        if (obj instanceof AdminDashboard dto) {
             return Result.ok(DashboardConverter.toAdminVO(dto));
         } else if (obj == null) {
             return Result.ok(new AdminDashboardVO());

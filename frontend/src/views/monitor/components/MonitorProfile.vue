@@ -43,9 +43,9 @@
             <p>基础信息越完整，系统体验更佳。</p>
           </div>
           <div class="summary-card">
-            <span class="summary-label">监控时长</span>
-            <strong class="summary-value">{{ stats.totalMonitorHours }}h</strong>
-            <p>本月累计监控时长</p>
+            <span class="summary-label">系统时间</span>
+            <strong class="summary-value">{{ currentTime }}</strong>
+            <p>祝您工作愉快</p>
           </div>
           <div class="summary-card">
             <span class="summary-label">告警处理率</span>
@@ -344,9 +344,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Edit, Setting, CircleCheck, User, OfficeBuilding, VideoCamera, BellFilled, TrendCharts, UserFilled, Avatar, Phone, Message, Star, Lock, Key, Upload } from '@element-plus/icons-vue'
+import { getPlanCount, getAlertStats } from '@/api/monitor'
 
 const props = defineProps({
   profile: {
@@ -361,12 +362,41 @@ const avatarLoadFailed = ref(false)
 
 // 统计数据
 const stats = reactive({
-  monitorTaskCount: 8,
-  totalAlerts: 156,
-  alertProcessRate: 94,
+  monitorTaskCount: 0,
+  totalAlerts: 0,
+  alertProcessRate: 0,
   monitorScore: 98,
-  totalMonitorHours: 156
+  totalMonitorHours: 0
 })
+
+// 加载统计数据
+const loadProfileStats = async () => {
+  try {
+    const [planResult, alertStatsData] = await Promise.all([
+      getPlanCount().catch(() => ({ count: 0 })),
+      getAlertStats().catch(() => ({ total: 0, pending: 0, confirmed: 0, resolved: 0 }))
+    ])
+    stats.monitorTaskCount = planResult?.count || 0
+    stats.totalAlerts = alertStatsData?.total || 0
+    const total = alertStatsData?.total || 0
+    const handled = (alertStatsData?.confirmed || 0) + (alertStatsData?.resolved || 0)
+    stats.alertProcessRate = total > 0 ? Math.round(handled / total * 100) : 0
+  } catch (e) {
+    console.error('加载个人中心统计失败:', e)
+  }
+}
+
+onMounted(() => {
+  loadProfileStats()
+  updateClock()
+  clockTimer = setInterval(updateClock, 30000)
+})
+
+const currentTime = ref('')
+let clockTimer = null
+const updateClock = () => {
+  currentTime.value = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+}
 
 // 弹窗控制
 const showEditDialog = ref(false)

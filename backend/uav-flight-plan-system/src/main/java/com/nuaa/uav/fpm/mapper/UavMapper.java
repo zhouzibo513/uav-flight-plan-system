@@ -17,4 +17,6 @@ public interface UavMapper {
     Uav findByCode(@Param("uavCode") String uavCode);
 
     List<Uav> findAll();
+
+    int countAll();
 }

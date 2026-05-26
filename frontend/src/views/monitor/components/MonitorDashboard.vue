@@ -77,11 +77,11 @@
                   <el-tag size="small" effect="light" round>{{ row.uavCode }}</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="进度" width="160">
+              <el-table-column label="电量" width="140">
                 <template #default="{ row }">
                   <div class="progress-wrapper">
-                    <el-progress :percentage="row.progress" :stroke-width="6" :show-text="false" :color="getProgressColor(row.progress)" />
-                    <span class="progress-text">{{ row.progress }}%</span>
+                    <el-progress :percentage="Number(row.battery) || 0" :stroke-width="6" :show-text="false" :color="getBatteryColor(row.battery)" />
+                    <span class="progress-text">{{ row.battery }}%</span>
                   </div>
                 </template>
               </el-table-column>
@@ -157,16 +157,12 @@
           <!-- 告警统计摘要 -->
           <div class="alert-summary">
             <div class="alert-summary-item" :class="{ active: alertFilter === 'all' }" @click="alertFilter = 'all'">
-              <span class="alert-summary-value">{{ recentAlerts.length }}</span>
+              <span class="alert-summary-value">{{ alertStats.total }}</span>
               <span class="alert-summary-label">全部告警</span>
             </div>
             <div class="alert-summary-item" :class="{ active: alertFilter === 'unread' }" @click="alertFilter = 'unread'">
-              <span class="alert-summary-value">{{ unreadCount }}</span>
+              <span class="alert-summary-value">{{ alertStats.pending }}</span>
               <span class="alert-summary-label">未处理</span>
-            </div>
-            <div class="alert-summary-item" :class="{ active: alertFilter === 'high' }" @click="alertFilter = 'high'">
-              <span class="alert-summary-value">{{ highRiskCount }}</span>
-              <span class="alert-summary-label">高风险</span>
             </div>
           </div>
           
@@ -271,14 +267,15 @@ import { computed, ref } from 'vue'
 import { 
   VideoCamera, BellFilled, Document, Flag,
   TrendCharts, ArrowRight, Monitor, Connection,
-  Timer, DataAnalysis, VideoPlay, Position, Lightning
+  Timer, DataAnalysis, VideoPlay, Position, Lightning, WarningFilled
 } from '@element-plus/icons-vue'
 
 const props = defineProps({
   stats: { type: Array, default: () => [] },
   activeTasks: { type: Array, default: () => [] },
   recentAlerts: { type: Array, default: () => [] },
-  todaySummary: { type: Object, default: () => ({}) }
+  todaySummary: { type: Object, default: () => ({}) },
+  alertStats: { type: Object, default: () => ({ total: 0, pending: 0, confirmed: 0, resolved: 0 }) }
 })
 
 defineEmits(['view-all-alerts', 'enter-monitor', 'select-task'])
@@ -288,22 +285,17 @@ const alertFilter = ref('all')
 
 // 筛选后的告警
 const filteredAlerts = computed(() => {
-  if (alertFilter.value === 'all') return props.recentAlerts
   if (alertFilter.value === 'unread') return props.recentAlerts.filter(a => !a.isRead)
-  if (alertFilter.value === 'high') return props.recentAlerts.filter(a => a.type === 'low_battery' || a.type === 'abnormal')
   return props.recentAlerts
 })
 
-// 未读数量
-const unreadCount = computed(() => props.recentAlerts.filter(a => !a.isRead).length)
-
-// 高风险数量
-const highRiskCount = computed(() => props.recentAlerts.filter(a => a.type === 'low_battery' || a.type === 'abnormal').length)
+// 未处理数量（从 alertStats 取，与上方统计卡片一致）
+const unreadCount = computed(() => props.alertStats.pending || 0)
 
 const todaySummaryItems = computed(() => [
   { label: '已完成任务', value: props.todaySummary.completedTasks || 0 },
-  { label: '累计飞行时长', value: props.todaySummary.totalFlightTime || '0h' },
-  { label: '平均飞行高度', value: props.todaySummary.avgFlightHeight || '0m' },
+  { label: '飞行中任务', value: props.activeTasks.length || 0 },
+  { label: '平均飞行高度', value: props.todaySummary.avgFlightHeight || '--m' },
   { label: '告警率', value: props.todaySummary.alertRate || '0%' }
 ])
 
@@ -312,7 +304,9 @@ const getAlertClass = (type) => {
   const classes = {
     low_battery: 'alert-battery',
     signal_weak: 'alert-signal',
+    signal_loss: 'alert-signal',
     out_of_area: 'alert-area',
+    over_height: 'alert-area',
     abnormal: 'alert-abnormal'
   }
   return classes[type] || 'alert-default'
@@ -323,8 +317,10 @@ const getAlertIcon = (type) => {
   const icons = {
     low_battery: 'Lightning',
     signal_weak: 'Connection',
+    signal_loss: 'Connection',
     out_of_area: 'Position',
-    abnormal: 'Warning'
+    over_height: 'Position',
+    abnormal: 'WarningFilled'
   }
   return icons[type] || 'InfoFilled'
 }
@@ -334,7 +330,9 @@ const getAlertTypeText = (type) => {
   const texts = {
     low_battery: '低电量告警',
     signal_weak: '信号异常',
+    signal_loss: '信号丢失',
     out_of_area: '超区域告警',
+    over_height: '超高度告警',
     abnormal: '设备故障'
   }
   return texts[type] || '告警'
@@ -351,9 +349,10 @@ const formatTime = (time) => {
   return time
 }
 
-const getProgressColor = (progress) => {
-  if (progress >= 70) return '#10b981'
-  if (progress >= 30) return '#f59e0b'
+const getBatteryColor = (battery) => {
+  const b = Number(battery) || 0
+  if (b >= 70) return '#10b981'
+  if (b >= 30) return '#f59e0b'
   return '#ef4444'
 }
 </script>

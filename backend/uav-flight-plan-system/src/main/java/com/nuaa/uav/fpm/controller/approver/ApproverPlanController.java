@@ -176,11 +176,11 @@ public class ApproverPlanController {
         }
         Long userId = null;
         String actualRole = null;
-        if (principal instanceof AuthenticatedUser) {
-            userId = ((AuthenticatedUser) principal).getUserId();
-            actualRole = ((AuthenticatedUser) principal).getRole();
-        } else if (principal instanceof String) {
-            var user = userMapper.findByUsername((String) principal);
+        if (principal instanceof AuthenticatedUser au) {
+            userId = au.getUserId();
+            actualRole = au.getRole();
+        } else if (principal instanceof String username) {
+            var user = userMapper.findByUsername(username);
             if (user != null) userId = user.getUserId();
         }
         if (userId == null) return Result.error(401, "未认证");
@@ -200,11 +200,11 @@ public class ApproverPlanController {
         }
         Long userId = null;
         String actualRole = null;
-        if (principal instanceof AuthenticatedUser) {
-            userId = ((AuthenticatedUser) principal).getUserId();
-            actualRole = ((AuthenticatedUser) principal).getRole();
-        } else if (principal instanceof String) {
-            var user = userMapper.findByUsername((String) principal);
+        if (principal instanceof AuthenticatedUser au) {
+            userId = au.getUserId();
+            actualRole = au.getRole();
+        } else if (principal instanceof String username) {
+            var user = userMapper.findByUsername(username);
             if (user != null) userId = user.getUserId();
         }
         if (userId == null) return null;

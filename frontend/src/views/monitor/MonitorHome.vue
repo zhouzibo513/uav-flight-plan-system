@@ -9,7 +9,7 @@
           <p>UAV Flight Plan System</p>
         </div>
       </div>
-      
+
       <el-menu
         :default-active="activeMenu"
         class="side-menu"
@@ -18,6 +18,10 @@
         <el-menu-item index="dashboard">
           <el-icon><Odometer /></el-icon>
           <span>工作台</span>
+        </el-menu-item>
+        <el-menu-item index="flight-manage">
+          <el-icon><Promotion /></el-icon>
+          <span>飞行管理</span>
         </el-menu-item>
         <el-menu-item index="realtime">
           <el-icon><VideoCamera /></el-icon>
@@ -89,16 +93,21 @@
           :active-tasks="activeTasks"
           :recent-alerts="recentAlerts"
           :today-summary="todaySummary"
+          :alert-stats="alertStats"
           @view-all-alerts="activeMenu = 'alerts'"
           @enter-monitor="activeMenu = 'realtime'"
           @select-task="handleSelectTask"
+        />
+
+        <!-- 飞行管理 -->
+        <FlightManagePage
+          v-show="activeMenu === 'flight-manage'"
         />
 
         <!-- 实时监控 -->
         <RealTimeMonitor
           v-show="activeMenu === 'realtime'"
           ref="realTimeMonitorRef"
-          v-model:selected-task-id="selectedTaskId"
           @alert-triggered="handleAlertTriggered"
         />
 
@@ -127,15 +136,16 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { 
-  Odometer, VideoCamera, BellFilled, User, SwitchButton, 
+import {
+  Odometer, VideoCamera, BellFilled, User, SwitchButton,
   Promotion, Bell, WarningFilled, Clock
 } from '@element-plus/icons-vue'
 
 import MonitorDashboard from './components/MonitorDashboard.vue'
+import FlightManagePage from './components/FlightManagePage.vue'
 import RealTimeMonitor from './components/RealTimeMonitor.vue'
 import AlertRecordCenter from './components/AlertRecordCenter.vue'
 import MonitorHistory from './components/MonitorHistory.vue'
@@ -143,6 +153,7 @@ import MonitorProfile from './components/MonitorProfile.vue'
 import { clearAuthState } from '@/utils/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
 import { logout } from '@/api/auth'
+import { getActiveFlights, getAlertStats, getAlerts, getUavCount, getCompletedPlans } from '@/api/monitor'
 
 const router = useRouter()
 const defaultAvatarUrl = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
@@ -154,6 +165,7 @@ const selectedTaskId = ref(null)
 
 const menuTitles = {
   dashboard: '工作台',
+  'flight-manage': '飞行管理',
   realtime: '实时监控',
   alerts: '告警记录',
   history: '监控记录',
@@ -162,75 +174,131 @@ const menuTitles = {
 
 const currentTitle = computed(() => menuTitles[activeMenu.value] || '工作台')
 
-// 统计数据
+// 统计数据（真实 API）
 const dashboardStats = ref([
-  { title: '执行中任务', value: 6, icon: 'VideoCamera', color: '#3b82f6', desc: '当前正在执行的任务数' },
-  { title: '今日告警', value: 3, icon: 'BellFilled', color: '#ef4444', desc: '今日产生的告警总数' },
-  { title: '在线无人机', value: 8, icon: 'Promotion', color: '#10b981', desc: '当前在线的无人机' },
-  { title: '累计监控时长', value: '156h', icon: 'Clock', color: '#f59e0b', desc: '本月累计监控时长' }
+  { title: '执行中任务', value: 0, icon: 'VideoCamera', color: '#3b82f6', desc: '当前正在执行的任务数' },
+  { title: '待处理告警', value: 0, icon: 'BellFilled', color: '#ef4444', desc: '待处理告警总数' },
+  { title: '无人机总数', value: 0, icon: 'Promotion', color: '#10b981', desc: '系统中已注册的无人机' },
+  { title: '系统时间', value: '', icon: 'Clock', color: '#f59e0b', desc: '当前系统时间' }
 ])
 
 // 今日统计摘要
 const todaySummary = ref({
-  completedTasks: 12,
-  totalFlightTime: '8.5h',
-  avgFlightHeight: '125m',
-  alertRate: '2.3%'
+  completedTasks: 0,
+  avgFlightHeight: '--m',
+  alertRate: '0%'
 })
 
 // 活跃任务列表
-const activeTasks = ref([
-  { 
-    planId: 1, 
-    planNo: 'FP202405001', 
-    planName: '电力巡检-江宁线', 
-    uavCode: 'UAV-001', 
-    uavModel: 'M350 RTK',
-    pilot: '张飞手',
-    startTime: '2024-05-19 09:00:00',
-    flightHeight: 120,
-    status: 'executing',
-    progress: 65,
-    currentLocation: '南京市江宁区'
-  },
-  { 
-    planId: 2, 
-    planNo: 'FP202405002', 
-    planName: '航拍测绘-滨湖区', 
-    uavCode: 'UAV-003', 
-    uavModel: 'Mavic 3E',
-    pilot: '李小明',
-    startTime: '2024-05-19 10:30:00',
-    flightHeight: 80,
-    status: 'executing',
-    progress: 40,
-    currentLocation: '无锡市滨湖区'
-  },
-  { 
-    planId: 3, 
-    planNo: 'FP202405003', 
-    planName: '物流配送-园区线', 
-    uavCode: 'UAV-005', 
-    uavModel: 'FlyCart 30',
-    pilot: '王大力',
-    startTime: '2024-05-19 11:00:00',
-    flightHeight: 50,
-    status: 'executing',
-    progress: 25,
-    currentLocation: '苏州市工业园区'
-  }
-])
+const activeTasks = ref([])
 
 // 最近告警
-const recentAlerts = ref([
-  { id: 1, title: '无人机UAV-001电量低于20%', type: 'low_battery', time: '2024-05-19 14:32:00', isRead: false, planId: 1, uavCode: 'UAV-001' },
-  { id: 2, title: '无人机UAV-003信号弱，可能影响监控', type: 'signal_weak', time: '2024-05-19 14:15:00', isRead: false, planId: 2, uavCode: 'UAV-003' },
-  { id: 3, title: '无人机UAV-005超出规划区域', type: 'out_of_area', time: '2024-05-19 13:50:00', isRead: true, planId: 3, uavCode: 'UAV-005' }
-])
+const recentAlerts = ref([])
+
+// 告警统计数据（总/未处理/已确认/已解决）
+const alertStats = ref({ total: 0, pending: 0, confirmed: 0, resolved: 0 })
 
 // 未读告警数量
 const unreadAlertCount = computed(() => {
-  return recentAlerts.value.filter(a => !a.isRead).length
+  return recentAlerts.value.filter(a => a.handleStatus === 0).length
+})
+
+// 告警类型映射 (后端 int → 前端字符串)
+const mapAlertType = (type) => {
+  const map = { 1: 'out_of_area', 2: 'over_height', 3: 'low_battery', 4: 'signal_weak', 5: 'abnormal' }
+  return map[type] || 'abnormal'
+}
+
+// 加载仪表盘数据
+const loadDashboardData = async () => {
+  try {
+    const [flights, alertsResult, uavCountResult, completed] = await Promise.all([
+      getActiveFlights().catch(() => []),
+      getAlerts({ pageNum: 1, pageSize: 5, handleStatus: 0 }).catch(() => ({ records: [] })),
+      getUavCount().catch(() => ({ count: 0 })),
+      getCompletedPlans().catch(() => [])
+    ])
+
+    // 告警统计
+    const statsData = await getAlertStats().catch(() => ({}))
+    alertStats.value = {
+      total: statsData.total || 0,
+      pending: statsData.pending || 0,
+      confirmed: statsData.confirmed || 0,
+      resolved: statsData.resolved || 0
+    }
+
+    dashboardStats.value[0].value = flights?.length || 0
+    dashboardStats.value[1].value = alertStats.value.pending
+    dashboardStats.value[2].value = uavCountResult?.count || 0
+
+    const now = new Date()
+    dashboardStats.value[3].value = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+
+    // 活跃任务列表
+    activeTasks.value = (flights || []).map(f => ({
+      ...f,
+      battery: f.battery != null ? f.battery : '--',
+      flightHeight: f.flightHeight != null ? f.flightHeight : '--'
+    }))
+
+    // 计算平均飞行高度（今日：已完成 + 飞行中）
+    const allHeights = []
+    if (completed?.length) completed.forEach(p => { if (p.flightHeight) allHeights.push(Number(p.flightHeight)) })
+    if (flights?.length) flights.forEach(f => { if (f.flightHeight) allHeights.push(Number(f.flightHeight)) })
+    if (allHeights.length > 0) {
+      const avg = allHeights.reduce((a, b) => a + b, 0) / allHeights.length
+      todaySummary.value.avgFlightHeight = Math.round(avg) + 'm'
+    } else {
+      todaySummary.value.avgFlightHeight = '--m'
+    }
+
+    // 最近告警
+    recentAlerts.value = (alertsResult?.records || []).map(a => ({
+      id: a.alertId,
+      title: a.alertDetail || '告警',
+      type: mapAlertType(a.alertType),
+      time: a.triggerTime,
+      isRead: a.handleStatus !== 0,
+      handleStatus: a.handleStatus,
+      planId: a.planId,
+      uavCode: a.uavCode
+    }))
+
+    todaySummary.value.completedTasks = completed?.length || 0
+
+    // 今日告警率 = 今日告警数 / 今日飞行计划数
+    const today = new Date().toISOString().split('T')[0]
+    const todayAlerts = await getAlerts({
+      pageNum: 1, pageSize: 1,
+      startTime: today + ' 00:00:00',
+      endTime: today + ' 23:59:59'
+    }).catch(() => ({ total: 0 }))
+    const totalPlansToday = (completed?.length || 0) + (flights?.length || 0)
+    if (totalPlansToday > 0 && todayAlerts?.total > 0) {
+      todaySummary.value.alertRate = (todayAlerts.total / totalPlansToday * 100).toFixed(1) + '%'
+    } else if (totalPlansToday > 0) {
+      todaySummary.value.alertRate = '0%'
+    } else {
+      todaySummary.value.alertRate = '--'
+    }
+  } catch (e) {
+    console.error('加载仪表盘数据失败:', e)
+  }
+}
+
+// 刷新时间
+let timeTimer = null
+const startTimeTick = () => {
+  timeTimer = setInterval(() => {
+    const now = new Date()
+    dashboardStats.value[3].value = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  }, 30000) // 每 30 秒刷新
+}
+
+// 切换到工作台时刷新数据
+watch(activeMenu, (val) => {
+  if (val === 'dashboard') loadDashboardData()
 })
 
 // 个人资料
@@ -274,6 +342,7 @@ const handleAlertTriggered = (alert) => {
     type: alert.type,
     time: new Date().toLocaleString(),
     isRead: false,
+    handleStatus: 0,
     planId: alert.planId,
     uavCode: alert.uavCode
   })
@@ -284,7 +353,9 @@ const handleAlertTriggered = (alert) => {
 }
 
 // 更新告警数量
-const updateAlertCount = () => {}
+const updateAlertCount = (count) => {
+  dashboardStats.value[1].value = count || 0
+}
 
 // 前往告警页面
 const goToAlerts = () => {
@@ -317,7 +388,6 @@ const getCurrentUserId = () => {
 const loadAvatar = async () => {
   const userId = getCurrentUserId()
   if (!userId) return
-
   try {
     const data = await getAvatar(userId)
     profile.avatarUrl = data?.avatarUrl || ''
@@ -333,7 +403,6 @@ const handleUploadAvatar = async (file) => {
     ElMessage.warning('当前用户信息缺少用户ID，无法上传头像')
     return
   }
-
   try {
     const data = await uploadAvatar(userId, file)
     profile.avatarUrl = data?.avatarUrl || ''
@@ -351,11 +420,7 @@ const handleLogout = () => {
     cancelButtonText: '取消',
     type: 'warning'
   }).then(async () => {
-    try {
-      await logout()
-    } catch (e) {
-      console.warn('logout API failed', e)
-    }
+    try { await logout() } catch (e) { console.warn('logout API failed', e) }
     clearAuthState()
     ElMessage.success('已退出登录')
     router.push('/login')
@@ -364,6 +429,8 @@ const handleLogout = () => {
 
 onMounted(() => {
   loadAvatar()
+  loadDashboardData()
+  startTimeTick()
 })
 </script>
 

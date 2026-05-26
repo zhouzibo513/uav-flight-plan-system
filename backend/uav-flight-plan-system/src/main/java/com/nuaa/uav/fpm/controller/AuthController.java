@@ -135,6 +135,9 @@ public class AuthController {
         }
 
         private Long resolveCurrentUserId(Authentication authentication) {
+                if (authentication == null) {
+                        return null;
+                }
                 Object principal = authentication.getPrincipal();
                 if (principal instanceof AuthenticatedUser authenticatedUser) {
                         return authenticatedUser.getUserId();

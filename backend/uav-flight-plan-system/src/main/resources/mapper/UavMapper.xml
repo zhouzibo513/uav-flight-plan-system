@@ -45,4 +45,8 @@
         ORDER BY uav_id DESC
     </select>
 
+    <select id="countAll" resultType="int">
+        SELECT COUNT(1) FROM uav
+    </select>
+
 </mapper>

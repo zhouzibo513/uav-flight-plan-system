@@ -80,6 +80,9 @@ public class UavController {
             var user = userMapper.findByUsername(username);
             return user != null ? user.getUserId() : null;
         }
+        if (authentication == null) {
+            return null;
+        }
         String username = authentication.getName();
         var user = userMapper.findByUsername(username);
         return user != null ? user.getUserId() : null;

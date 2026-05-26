@@ -1,21 +1,25 @@
 package com.nuaa.uav.fpm.service.approver;
 
+import java.util.Collections;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.nuaa.uav.fpm.dto.PageResult;
-import com.nuaa.uav.fpm.dto.operator.MyPlanItem;
 import com.nuaa.uav.fpm.entity.ApprovalFlowEvent;
 import com.nuaa.uav.fpm.entity.PlanAuditRecord;
 import com.nuaa.uav.fpm.mapper.ApprovalFlowEventMapper;
 import com.nuaa.uav.fpm.mapper.FlightPlanMapper;
 import com.nuaa.uav.fpm.mapper.PlanAuditRecordMapper;
 import com.nuaa.uav.fpm.mapper.UserMapper;
-import com.nuaa.uav.fpm.vo.approver.*;
+import com.nuaa.uav.fpm.vo.approver.ApproverProfileVO;
+import com.nuaa.uav.fpm.vo.approver.AuditRecordVO;
+import com.nuaa.uav.fpm.vo.approver.PendingPlanVO;
+import com.nuaa.uav.fpm.vo.approver.TimelineEventVO;
+import com.nuaa.uav.fpm.vo.approver.TrackingPlanVO;
 import com.nuaa.uav.fpm.vo.plan.FlightPlanDetailVO;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Collections;
-import java.util.List;
 
 @Service
 public class ApproverPlanService {
@@ -40,17 +44,11 @@ public class ApproverPlanService {
 
         Double minHeight = null;
         if (riskLevel != null) {
-            switch (riskLevel) {
-                case "高风险":
-                    minHeight = 150.0;
-                    break;
-                case "中风险":
-                    minHeight = 100.0;
-                    break;
-                default:
-                    minHeight = 0.0;
-                    break;
-            }
+            minHeight = switch (riskLevel) {
+                case "高风险" -> 150.0;
+                case "中风险" -> 100.0;
+                default -> 0.0;
+            };
         }
 
         long total = flightPlanMapper.countPendingPlansForApprover(planNo, taskType, minHeight);
@@ -182,17 +180,12 @@ public class ApproverPlanService {
 
         Integer action = null;
         if (result != null) {
-            switch (result) {
-                case "已通过":
-                    action = 0;
-                    break;
-                case "已驳回":
-                    action = 1;
-                    break;
-                case "已退回":
-                    action = 2;
-                    break;
-            }
+            action = switch (result) {
+                case "已通过" -> 0;
+                case "已驳回" -> 1;
+                case "已退回" -> 2;
+                default -> null;
+            };
         }
 
         long total = planAuditRecordMapper.countByAuditorIdWithFilters(auditorId, search, action);

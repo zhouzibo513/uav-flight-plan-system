@@ -2,6 +2,7 @@ package com.nuaa.uav.fpm.mapper;
 
 import com.nuaa.uav.fpm.dto.dashboard.OperatorDashboard;
 import com.nuaa.uav.fpm.dto.operator.MyPlanItem;
+import com.nuaa.uav.fpm.entity.FlightPlan;
 import com.nuaa.uav.fpm.vo.plan.FlightPlanDetailVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -116,4 +117,22 @@ public interface FlightPlanMapper {
 
     // 按计划ID更新状态（供审批人使用）
     int updatePlanStatus(@Param("planId") Long planId, @Param("status") Integer status);
+
+    // 监控人员：查询已通过的计划（status=2）
+    List<FlightPlan> findApprovedPlans();
+
+    // 监控人员：查询监控中的计划（status=6）
+    List<FlightPlan> findActivePlans();
+
+    // 监控人员：按ID查询单个计划
+    FlightPlan findById(@Param("planId") Long planId);
+
+    // 监控人员：查询已完成的计划（status=7）
+    List<FlightPlan> findCompletedPlans();
+
+    // 监控人员：更新计划状态
+    int updateStatus(@Param("planId") Long planId, @Param("status") int status);
+
+    // 查询飞行区域 WKT（用于模拟飞行起点约束）
+    String findFlightAreaWkt(@Param("planId") Long planId);
 }
