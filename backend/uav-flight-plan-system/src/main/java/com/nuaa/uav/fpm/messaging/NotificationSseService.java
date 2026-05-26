@@ -1,5 +1,6 @@
 package com.nuaa.uav.fpm.messaging;
 
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -9,6 +10,9 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * SSE 连接管理 —— 按用户分组
@@ -20,6 +24,30 @@ public class NotificationSseService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationSseService.class);
     private final ConcurrentHashMap<Long, CopyOnWriteArrayList<SseEmitter>> userEmitters = new ConcurrentHashMap<>();
+
+    @PostConstruct
+    public void startHeartbeat() {
+        ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "sse-heartbeat");
+            t.setDaemon(true);
+            return t;
+        });
+        heartbeat.scheduleAtFixedRate(this::sendHeartbeat, 15, 15, TimeUnit.SECONDS);
+    }
+
+    private void sendHeartbeat() {
+        for (var entry : userEmitters.entrySet()) {
+            List<SseEmitter> emitters = entry.getValue();
+            if (emitters == null) continue;
+            for (SseEmitter emitter : emitters) {
+                try {
+                    emitter.send(SseEmitter.event().name("heartbeat").data(""));
+                } catch (IOException e) {
+                    remove(entry.getKey(), emitter);
+                }
+            }
+        }
+    }
 
     /** 为用户创建一个 SSE 连接 */
     public SseEmitter createEmitter(Long userId) {

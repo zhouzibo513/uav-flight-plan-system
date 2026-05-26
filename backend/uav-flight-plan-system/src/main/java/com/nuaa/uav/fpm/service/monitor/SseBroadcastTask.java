@@ -43,11 +43,11 @@ public class SseBroadcastTask {
 
     private void broadcast() {
         try {
-            if (sseService.getClientCount() == 0) {
-                return; // 没有客户端连接，跳过
-            }
+            // 无论有无客户端，都先调用 getAllActiveStatus 触发恢复检查
             List<SimulationStatusVO> statusList = flightSimulationService.getAllActiveStatus();
-            sseService.broadcastStatus(statusList);
+            if (sseService.getClientCount() > 0) {
+                sseService.broadcastStatus(statusList);
+            }
         } catch (Exception e) {
             log.debug("SSE 广播异常: {}", e.getMessage());
         }

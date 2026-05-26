@@ -126,4 +126,11 @@
         LIMIT #{pageSize} OFFSET #{offset}
     </select>
 
+    <select id="findAllSimpleUsers" resultType="java.util.LinkedHashMap">
+        SELECT u.user_id AS userId, u.username, u.real_name AS realName, u.role_code AS roleCode
+        FROM user u
+        WHERE u.status = 1
+        ORDER BY u.role_code, u.real_name
+    </select>
+
 </mapper>

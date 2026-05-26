@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 用户Mapper接口
@@ -76,4 +77,9 @@ public interface UserMapper {
                                      @Param("status") Integer status,
                                      @Param("offset") long offset,
                                      @Param("pageSize") int pageSize);
+
+    /**
+     * 查询所有活跃用户（id + 姓名 + 角色），供通知发送选择
+     */
+    List<Map<String, Object>> findAllSimpleUsers();
 }

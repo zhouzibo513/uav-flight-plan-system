@@ -59,34 +59,34 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
-          <el-popover placement="bottom" width="300" trigger="click">
+          <el-popover placement="bottom" width="320" trigger="click">
             <template #reference>
-              <el-badge :is-dot="unreadCount > 0" class="notification-icon">
+              <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="notification-icon">
                 <el-icon :size="20" style="cursor: pointer"><Bell /></el-icon>
               </el-badge>
             </template>
             <div class="notification-content">
               <h4>消息通知</h4>
               <el-empty v-if="notifications.length === 0" description="暂无新消息" :image-size="60" />
-              <div v-else class="notification-list">
-                <button
-                  v-for="item in notifications"
-                  :key="item.notifId"
-                  class="notification-item"
-                  type="button"
-                  @click="readNotification(item)"
+              <div v-else class="notice-list">
+                <div
+                  v-for="n in notifications.slice(0, 5)"
+                  :key="n.notifId"
+                  class="notice-item"
+                  :class="{ unread: n.isRead === 0 }"
+                  @click="readNotification(n)"
                 >
-                  <strong>{{ item.title }}</strong>
-                  <span>{{ item.content }}</span>
-                  <small>{{ formatDisplayTime(item.createTime) }}</small>
-                </button>
+                  <div class="notice-title">{{ n.title }}</div>
+                  <div class="notice-desc">{{ n.content }}</div>
+                  <div class="notice-time">{{ n.createTime }}</div>
+                </div>
               </div>
             </div>
           </el-popover>
           <el-dropdown @command="handleHeaderCommand">
             <span class="user-info">
               <el-avatar :size="32" :src="profile.avatarUrl || defaultAvatarUrl" />
-              <span class="username">操作人员</span>
+              <span class="username">{{ profile.realName || '操作人员' }}</span>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
@@ -548,24 +548,33 @@ async function loadOperatorData() {
   }
 }
 
+let notificationReconnectTimer = null
+
 function connectNotifications() {
   const token = localStorage.getItem('uav_token')
-  if (!token || notificationSource) return
+  if (!token) return
+  if (notificationSource) {
+    notificationSource.close()
+    notificationSource = null
+  }
 
   notificationSource = new EventSource(`/api/notifications/stream?token=${encodeURIComponent(token)}`)
 
-  notificationSource.onmessage = () => {
+  notificationSource.addEventListener('notification', () => {
     loadNotifications()
-  }
+  })
 
   notificationSource.onerror = () => {
     notificationSource?.close()
     notificationSource = null
+    // 5秒后自动重连
+    if (notificationReconnectTimer) clearTimeout(notificationReconnectTimer)
+    notificationReconnectTimer = setTimeout(connectNotifications, 5000)
   }
 }
 
 async function readNotification(item) {
-  if (item?.notifId && item.isRead !== 1) {
+  if (item?.notifId && item.isRead === 0) {
     await markNotificationRead(item.notifId)
     await loadNotifications()
   }
@@ -880,6 +889,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (notificationReconnectTimer) clearTimeout(notificationReconnectTimer)
   notificationSource?.close()
   notificationSource = null
 })
@@ -888,40 +898,4 @@ onBeforeUnmount(() => {
 <style>
 /* 所有公共样式已移至 dashboard-components.css */
 /* 此文件仅保留特定角色的自定义样式（如果有） */
-.notification-list {
-  display: grid;
-  gap: 8px;
-  max-height: 280px;
-  overflow: auto;
-}
-
-.notification-item {
-  width: 100%;
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #ffffff;
-  text-align: left;
-  cursor: pointer;
-}
-
-.notification-item:hover {
-  background: #f8fafc;
-}
-
-.notification-item strong {
-  color: #0f172a;
-  font-size: 14px;
-}
-
-.notification-item span {
-  color: #475569;
-  font-size: 13px;
-}
-
-.notification-item small {
-  color: #94a3b8;
-}
 </style>

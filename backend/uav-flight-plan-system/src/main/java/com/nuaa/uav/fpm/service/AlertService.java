@@ -22,19 +22,24 @@ import java.util.concurrent.ThreadLocalRandom;
 public class AlertService {
 
     // 告警类型常量
-    private static final int ALERT_AREA_OUT = 1;      // 超区域
-    private static final int ALERT_LOW_BATTERY = 3;   // 低电量
-    private static final int ALERT_SIGNAL_LOSS = 4;   // 信号丢失
-    private static final int ALERT_FAULT = 5;         // 故障
+    private static final int ALERT_AREA_OUT = 1;        // 超区域
+    private static final int ALERT_HEIGHT_EXCEED = 2;   // 超高度
+    private static final int ALERT_LOW_BATTERY = 3;     // 低电量
+    private static final int ALERT_SIGNAL_LOSS = 4;     // 信号丢失
+    private static final int ALERT_FAULT = 5;           // 故障
 
     // 触发阈值
-    private static final int LOW_BATTERY_THRESHOLD = 10;   // 电量低于 10% 告警
-    private static final double SIGNAL_LOSS_PROB = 0.003;  // 信号丢失概率 ~0.3%/tick
-    private static final double FAULT_PROB = 0.001;        // 故障概率 ~0.1%/tick
+    private static final int LOW_BATTERY_THRESHOLD = 10;      // 电量低于 10% 告警
+    private static final double HEIGHT_EXCEED_RATIO = 1.25;   // 实际高度超过计划高度 25% 告警
+    private static final double SIGNAL_LOSS_PROB = 0.003;     // 信号丢失概率 ~0.3%/tick
+    private static final double FAULT_PROB = 0.001;           // 故障概率 ~0.1%/tick
 
-    // 每架无人机每种告警类型的冷却 tick 数（防止刷屏）
-    private static final int COOLDOWN_TICKS = 30;
-    private final Map<String, Integer> lastAlertTick = new HashMap<>();
+    // 冷却时间（毫秒），防止同一告警刷屏
+    private static final long COOLDOWN_MS = 10_000;
+    private final Map<String, Long> lastAlertTime = new HashMap<>();
+
+    // 计划飞行高度缓存
+    private final Map<Long, java.math.BigDecimal> planHeightCache = new HashMap<>();
 
     @Autowired
     private AlertRecordMapper alertRecordMapper;
@@ -51,6 +56,9 @@ public class AlertService {
     public void checkAlerts(Long planId, String uavCode, FlightTelemetry telemetry) {
         // 超区域告警
         checkAreaOut(planId, uavCode, telemetry);
+
+        // 超高度告警
+        checkHeightExceed(planId, uavCode, telemetry);
 
         // 低电量告警
         if (telemetry.getBattery() <= LOW_BATTERY_THRESHOLD) {
@@ -92,12 +100,32 @@ public class AlertService {
         }
     }
 
+    // 检查飞行高度是否超过计划批准高度
+    private void checkHeightExceed(Long planId, String uavCode, FlightTelemetry telemetry) {
+        if (telemetry.getHeight() == null) {
+            return;
+        }
+        java.math.BigDecimal planHeight = planHeightCache.computeIfAbsent(planId, id -> {
+            var plan = flightPlanMapper.findById(id);
+            return plan != null ? plan.getFlightHeight() : java.math.BigDecimal.ZERO;
+        });
+        if (planHeight.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        double threshold = planHeight.doubleValue() * HEIGHT_EXCEED_RATIO;
+        if (telemetry.getHeight().doubleValue() > threshold) {
+            tryCreateAlert(planId, uavCode, ALERT_HEIGHT_EXCEED,
+                    "无人机飞行高度超标！当前高度: " + telemetry.getHeight()
+                    + "m，计划批准高度: " + planHeight + "m");
+        }
+    }
+
     private void tryCreateAlert(Long planId, String uavCode, int alertType, String detail) {
         String key = planId + ":" + alertType;
-        int currentTick = lastAlertTick.getOrDefault(key, -COOLDOWN_TICKS);
-        if (Math.abs(currentTick) < COOLDOWN_TICKS) {
-            // 冷却中，跳过
-            return;
+        long now = System.currentTimeMillis();
+        Long last = lastAlertTime.get(key);
+        if (last != null && (now - last) < COOLDOWN_MS) {
+            return; // 冷却中
         }
 
         // 检查是否已有同类型未处理告警
@@ -115,15 +143,15 @@ public class AlertService {
         record.setTriggerTime(LocalDateTime.now());
 
         alertRecordMapper.insert(record);
-        lastAlertTick.put(key, 0);
+        lastAlertTime.put(key, now);
         log.info("生成告警: planId={}, uavCode={}, type={}, detail={}", planId, uavCode, alertType, detail);
     }
 
     /**
-     * 累加冷却计数（由外部每 tick 调用）
+     * 冷却计数（已改为时间戳方式，此方法保留以兼容调用方）
      */
     public void tickCooldown() {
-        lastAlertTick.replaceAll((k, v) -> v + 1);
+        // cooldown is now timestamp-based, no per-tick increment needed
     }
 
     // ==================== 查询 ====================

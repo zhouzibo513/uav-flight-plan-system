@@ -59,15 +59,28 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
-          <el-popover placement="bottom" width="300" trigger="click">
+          <el-popover placement="bottom" width="320" trigger="click">
             <template #reference>
-              <el-badge is-dot class="notification-icon">
+              <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="notification-icon">
                 <el-icon :size="20" style="cursor: pointer"><bell /></el-icon>
               </el-badge>
             </template>
             <div class="notification-content">
               <h4>消息通知</h4>
-              <el-empty description="暂无新消息" :image-size="60" />
+              <el-empty v-if="notifications.length === 0" description="暂无新消息" :image-size="60" />
+              <div v-else class="notice-list">
+                <div
+                  v-for="n in notifications.slice(0, 5)"
+                  :key="n.notifId"
+                  class="notice-item"
+                  :class="{ unread: n.isRead === 0 }"
+                  @click="readNotification(n)"
+                >
+                  <div class="notice-title">{{ n.title }}</div>
+                  <div class="notice-desc">{{ n.content }}</div>
+                  <div class="notice-time">{{ n.createTime }}</div>
+                </div>
+              </div>
             </div>
           </el-popover>
           <el-dropdown @command="handleDropdownCommand">
@@ -328,7 +341,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, computed } from 'vue'
+import { onMounted, onBeforeUnmount, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -357,6 +370,7 @@ import { clearAuthState } from '@/utils/auth'
 import { logout, changePassword } from '@/api/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
 import { getUserById, updateMyProfile } from '@/api/user'
+import { getMyNotifications, getUnreadCount, markNotificationRead } from '@/api/notification'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
@@ -382,6 +396,49 @@ const profileData = ref({
   department: '飞行审批组',
   level: '一级审批'
 })
+
+// 消息通知
+const notifications = ref([])
+const unreadCount = ref(0)
+let notificationSource = null
+let notificationReconnectTimer = null
+
+async function loadNotifications() {
+  try {
+    const result = await getMyNotifications({ pageNum: 1, pageSize: 10 })
+    notifications.value = result?.records || []
+    const unread = await getUnreadCount()
+    unreadCount.value = unread?.unreadCount || 0
+  } catch {
+    // ignore
+  }
+}
+
+function connectNotifications() {
+  const token = localStorage.getItem('uav_token')
+  if (!token) return
+  if (notificationSource) {
+    notificationSource.close()
+    notificationSource = null
+  }
+  notificationSource = new EventSource(`/api/notifications/stream?token=${encodeURIComponent(token)}`)
+  notificationSource.addEventListener('notification', () => {
+    loadNotifications()
+  })
+  notificationSource.onerror = () => {
+    notificationSource?.close()
+    notificationSource = null
+    if (notificationReconnectTimer) clearTimeout(notificationReconnectTimer)
+    notificationReconnectTimer = setTimeout(connectNotifications, 5000)
+  }
+}
+
+async function readNotification(item) {
+  if (item?.notifId && item.isRead !== 1) {
+    await markNotificationRead(item.notifId)
+    await loadNotifications()
+  }
+}
 
 // 仪表盘
 const stats = ref([])
@@ -929,6 +986,14 @@ function handleLogout() {
 onMounted(() => {
   loadAvatar()
   loadDashboard()
+  loadNotifications()
+  connectNotifications()
+})
+
+onBeforeUnmount(() => {
+  if (notificationReconnectTimer) clearTimeout(notificationReconnectTimer)
+  notificationSource?.close()
+  notificationSource = null
 })
 </script>
 

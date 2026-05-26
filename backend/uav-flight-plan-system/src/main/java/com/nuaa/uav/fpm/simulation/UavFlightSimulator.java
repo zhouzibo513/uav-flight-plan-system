@@ -12,12 +12,16 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 支持多种轨迹类型的无人机模拟器：
  * CIRCULAR（圆形绕飞）、LINEAR（直线往返）、ZIGZAG（锯齿巡逻）、FIGURE8（8字）、RANDOM_WAYPOINT（随机航点）
  */
 public class UavFlightSimulator implements UavSimulator {
+
+    private static final Logger log = LoggerFactory.getLogger(UavFlightSimulator.class);
 
     private final Long planId;
     private final String uavCode;
@@ -297,54 +301,70 @@ public class UavFlightSimulator implements UavSimulator {
     private void tickOnce() {
         if (!running.get()) return;
 
-        double[] pos = computePosition();
-        BigDecimal lng = BigDecimal.valueOf(pos[0]).setScale(6, RoundingMode.HALF_UP);
-        BigDecimal lat = BigDecimal.valueOf(pos[1]).setScale(6, RoundingMode.HALF_UP);
+        int battery = 100;
+        try {
+            double[] pos = computePosition();
+            BigDecimal lng = BigDecimal.valueOf(pos[0]).setScale(6, RoundingMode.HALF_UP);
+            BigDecimal lat = BigDecimal.valueOf(pos[1]).setScale(6, RoundingMode.HALF_UP);
 
-        int battery = latest == null ? 100 : Math.max(0, latest.getBattery() - config.getBatteryDrainPerTick());
-        short heading = computeHeading(pos);
+            battery = latest == null ? 100 : Math.max(0, latest.getBattery() - config.getBatteryDrainPerTick());
+            short heading = computeHeading(pos);
 
-        // 速度随机波动，不同轨迹模式略有不同
-        double baseSpeed = switch (config.getTrajectoryType()) {
-            case CIRCULAR -> 8.5;
-            case LINEAR -> 10.0;
-            case ZIGZAG, RANDOM_WAYPOINT -> 7.5;
-            case FIGURE8 -> 9.0;
-        };
-        BigDecimal speed = BigDecimal.valueOf(baseSpeed + Math.random() * 2).setScale(1, RoundingMode.HALF_UP);
-        BigDecimal signal = BigDecimal.valueOf(-55 - Math.random() * 15).setScale(1, RoundingMode.HALF_UP);
+            double baseSpeed = switch (config.getTrajectoryType()) {
+                case CIRCULAR -> 8.5;
+                case LINEAR -> 10.0;
+                case ZIGZAG, RANDOM_WAYPOINT -> 7.5;
+                case FIGURE8 -> 9.0;
+            };
+            BigDecimal speed = BigDecimal.valueOf(baseSpeed + Math.random() * 2).setScale(1, RoundingMode.HALF_UP);
+            BigDecimal signal = BigDecimal.valueOf(-55 - Math.random() * 15).setScale(1, RoundingMode.HALF_UP);
 
-        int status = 0;
-        if (battery <= 20) status = 1;
-        else if (signal.doubleValue() < -68) status = 2;
+            int status = 0;
+            if (battery <= 20) status = 1;
+            else if (signal.doubleValue() < -68) status = 2;
 
-        FlightTelemetry t = FlightTelemetry.builder()
-                .planId(planId)
-                .uavCode(uavCode)
-                .longitude(lng)
-                .latitude(lat)
-                .height(config.getFlightHeight())
-                .speed(speed)
-                .heading(heading)
-                .battery(battery)
-                .signalStrength(signal)
-                .status(status)
-                .receiveTime(LocalDateTime.now())
-                .running(true)
-                .build();
+            double heightBase = config.getFlightHeight().doubleValue();
+            double heightVar = heightBase * 0.20 * (ThreadLocalRandom.current().nextDouble() * 2 - 1);
+            BigDecimal height = BigDecimal.valueOf(heightBase + heightVar).setScale(1, RoundingMode.HALF_UP);
 
-        latest = t;
-        trajectory.add(t);
+            FlightTelemetry t = FlightTelemetry.builder()
+                    .planId(planId)
+                    .uavCode(uavCode)
+                    .longitude(lng)
+                    .latitude(lat)
+                    .height(height)
+                    .speed(speed)
+                    .heading(heading)
+                    .battery(battery)
+                    .signalStrength(signal)
+                    .status(status)
+                    .receiveTime(LocalDateTime.now())
+                    .running(true)
+                    .build();
 
-        if (config.getTrajectoryType() == SimulationConfig.TrajectoryType.CIRCULAR
-                || config.getTrajectoryType() == SimulationConfig.TrajectoryType.FIGURE8) {
-            angleRad += config.getAngularSpeedRad();
+            latest = t;
+            trajectory.add(t);
+
+            if (config.getTrajectoryType() == SimulationConfig.TrajectoryType.CIRCULAR
+                    || config.getTrajectoryType() == SimulationConfig.TrajectoryType.FIGURE8) {
+                angleRad += config.getAngularSpeedRad();
+            }
+
+            if (onTick != null) onTick.accept(t);
+        } catch (Exception e) {
+            log.error("模拟器 tick 异常 planId={}: {}", planId, e.getMessage(), e);
         }
 
-        if (onTick != null) onTick.accept(t);
+        // 电量归零自动降落（必须在 try-catch 外，确保 stop() 一定执行）
         if (battery <= 0) {
-            if (onAutoStop != null) onAutoStop.run();
             stop();
+            if (onAutoStop != null) {
+                try {
+                    onAutoStop.run();
+                } catch (Exception ex) {
+                    log.error("自动降落回调异常 planId={}: {}", planId, ex.getMessage(), ex);
+                }
+            }
         }
     }
 }

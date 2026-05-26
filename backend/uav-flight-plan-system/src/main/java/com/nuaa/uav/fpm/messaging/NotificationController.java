@@ -101,6 +101,60 @@ public class NotificationController {
         return Result.ok(Map.of("unreadCount", notificationService.unreadCount(userId)));
     }
 
+    @Operation(summary = "向全体用户发送广播通知（管理员）")
+    @OperationLogRecord(operation = "NOTIFICATION_BROADCAST", logArgs = true)
+    @PostMapping("/broadcast")
+    public Result<Map<String, Object>> broadcast(@AuthenticationPrincipal Object principal,
+                                                  Authentication authentication,
+                                                  @RequestBody Map<String, String> body) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return Result.error(401, "未认证");
+        }
+        Long currentUserId = resolveCurrentUserId(principal, authentication);
+        if (currentUserId == null) return Result.error(401, "未认证");
+
+        String role = resolveRole(principal, authentication);
+        if (role == null) {
+            User user = userService.getUserById(currentUserId);
+            role = user == null ? null : user.getRoleCode();
+        }
+        if (role == null || !role.equalsIgnoreCase("ADMIN")) {
+            return Result.error(403, "仅管理员可发送广播通知");
+        }
+
+        try {
+            String title = body.get("title");
+            String content = body.get("content");
+            Integer type = body.containsKey("type") ? Integer.parseInt(body.get("type")) : 0;
+            int count = notificationService.sendToAllUsers(title, content, type);
+            return Result.ok(Map.of("sent", count));
+        } catch (RuntimeException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @Operation(summary = "获取所有活跃用户列表（管理员选择接收人用）")
+    @GetMapping("/users")
+    public Result<java.util.List<java.util.Map<String, Object>>> listUsers(@AuthenticationPrincipal Object principal,
+                                                                            Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return Result.error(401, "未认证");
+        }
+        Long currentUserId = resolveCurrentUserId(principal, authentication);
+        if (currentUserId == null) return Result.error(401, "未认证");
+
+        String role = resolveRole(principal, authentication);
+        if (role == null) {
+            User user = userService.getUserById(currentUserId);
+            role = user == null ? null : user.getRoleCode();
+        }
+        if (role == null || !role.equalsIgnoreCase("ADMIN")) {
+            return Result.error(403, "仅管理员可查看用户列表");
+        }
+
+        return Result.ok(notificationService.getAllSimpleUsers());
+    }
+
     @Operation(summary = "标记通知已读")
     @OperationLogRecord(operation = "NOTIFICATION_READ", logArgs = true)
     @PutMapping("/{notifId}/read")

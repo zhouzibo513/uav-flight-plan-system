@@ -9,24 +9,34 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export default defineConfig({
   plugins: [vue()],
   server: {
+    host: '0.0.0.0',
+    port: 5173,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
-        // 保持长连接并避免代理超时，便于支持 SSE/流式接口
         ws: true,
-        timeout: 0,
-        proxyTimeout: 0,
-        headers: {
-          connection: 'keep-alive'
-        },
         configure: (proxy) => {
-          // 确保代理请求也设置 keep-alive
-          proxy.on('proxyReq', (proxyReq) => {
-            try {
+          proxy.on('proxyReq', (proxyReq, req) => {
+            // SSE 请求：设置长连接头
+            if (req.url && (req.url.includes('/stream') || req.url.includes('/sse'))) {
               proxyReq.setHeader('Connection', 'keep-alive')
-            } catch (e) {
-              // 忽略设置头失败
+              proxyReq.setHeader('Cache-Control', 'no-cache')
+            }
+          })
+          proxy.on('proxyRes', (proxyRes, req) => {
+            // SSE 响应：立即刷新响应头，禁用缓冲
+            if (req.url && (req.url.includes('/stream') || req.url.includes('/sse'))) {
+              proxyRes.headers['cache-control'] = 'no-cache'
+              proxyRes.headers['connection'] = 'keep-alive'
+              proxyRes.headers['x-accel-buffering'] = 'no'
+            }
+          })
+          proxy.on('error', (err, req, res) => {
+            // SSE 连接断开时不打印完整堆栈，避免日志刷屏
+            if (req.url && (req.url.includes('/stream') || req.url.includes('/sse'))) {
+              res.writeHead(502, { 'Content-Type': 'text/plain' })
+              res.end('Proxy error')
             }
           })
         }

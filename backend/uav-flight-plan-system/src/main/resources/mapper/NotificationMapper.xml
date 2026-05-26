@@ -33,7 +33,7 @@
         SELECT notif_id, user_id, title, content, type, is_read, create_time
         FROM notification
         WHERE user_id = #{userId}
-        ORDER BY create_time DESC, notif_id DESC
+        ORDER BY is_read ASC, create_time DESC, notif_id DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 

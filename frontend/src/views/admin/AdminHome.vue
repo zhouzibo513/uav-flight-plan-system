@@ -35,6 +35,10 @@
           <el-icon><Document /></el-icon>
           <span>操作日志</span>
         </el-menu-item>
+        <el-menu-item index="message">
+          <el-icon><ChatDotSquare /></el-icon>
+          <span>消息通知</span>
+        </el-menu-item>
         <el-menu-item index="config">
           <el-icon><Setting /></el-icon>
           <span>系统设置</span>
@@ -73,14 +77,16 @@
               <h4>消息通知</h4>
               <el-empty v-if="recentNotices.length === 0" description="暂无新消息" :image-size="60" />
               <div v-else class="notice-list">
-                <div v-for="notice in recentNotices" :key="notice.id" class="notice-item" :class="{ unread: !notice.isRead }">
-                  <div class="notice-icon" :class="getNoticeIconClass(notice.type)">
-                    <el-icon><component :is="notice.icon" /></el-icon>
-                  </div>
-                  <div class="notice-content">
-                    <span>{{ notice.title }}</span>
-                    <span class="notice-time">{{ notice.time }}</span>
-                  </div>
+                <div
+                  v-for="notice in recentNotices"
+                  :key="notice.notifId"
+                  class="notice-item"
+                  :class="{ unread: notice.isRead === 0 }"
+                  @click="readNotification(notice)"
+                >
+                  <div class="notice-title">{{ notice.title }}</div>
+                  <div class="notice-desc">{{ notice.content }}</div>
+                  <div class="notice-time">{{ notice.createTime }}</div>
                 </div>
               </div>
             </div>
@@ -136,6 +142,11 @@
           ref="operationLogRef"
         />
 
+        <!-- 消息通知 -->
+        <MessageNotification
+          v-show="activeMenu === 'message'"
+        />
+
         <!-- 系统设置 -->
         <SystemConfig
           v-show="activeMenu === 'config'"
@@ -158,13 +169,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Odometer, UserFilled, Lock, Document, Setting, SwitchButton,
   Promotion, Bell, TrendCharts, Monitor, User, Warning, CircleCheck,
-  MapLocation
+  ChatDotSquare, MapLocation
 } from '@element-plus/icons-vue'
 
 import AdminDashboard from './components/AdminDashboard.vue'
@@ -173,6 +184,7 @@ import RoleManagement from './components/RoleManagement.vue'
 import NoFlyZoneManagement from './components/NoFlyZoneManagement.vue'
 import OperationLog from './components/OperationLog.vue'
 import SystemConfig from './components/SystemConfig.vue'
+import MessageNotification from './components/MessageNotification.vue'
 import AdminProfile from './components/AdminProfile.vue'
 import { clearAuthState } from '@/utils/auth'
 import { getAvatar, uploadAvatar } from '@/api/avatar'
@@ -182,6 +194,7 @@ import {
   getAdminDashboardStats, getSystemStatus, getOperationLogList,
   backupData, clearSystemCache
 } from '@/api/admin'
+import { getMyNotifications, getUnreadCount, markNotificationRead } from '@/api/notification'
 
 const router = useRouter()
 const activeMenu = ref('dashboard')
@@ -198,6 +211,7 @@ const menuTitles = {
   roles: '角色权限',
   noFlyZone: '禁飞区管理',
   logs: '操作日志',
+  message: '消息通知',
   config: '系统设置',
   profile: '个人中心'
 }
@@ -229,11 +243,48 @@ const systemStatus = ref({})
 // 最近操作记录
 const recentOperations = ref([])
 
-// 未读通知数量
+// 消息通知
 const unreadNoticeCount = ref(0)
-
-// 最近通知
 const recentNotices = ref([])
+let notificationSource = null
+let notificationReconnectTimer = null
+
+async function loadNotifications() {
+  try {
+    const result = await getMyNotifications({ pageNum: 1, pageSize: 5 })
+    recentNotices.value = result?.records || []
+    const unread = await getUnreadCount()
+    unreadNoticeCount.value = unread?.unreadCount || 0
+  } catch {
+    // ignore
+  }
+}
+
+function connectNotifications() {
+  const token = localStorage.getItem('uav_token')
+  if (!token) return
+  if (notificationSource) {
+    notificationSource.close()
+    notificationSource = null
+  }
+  notificationSource = new EventSource(`/api/notifications/stream?token=${encodeURIComponent(token)}`)
+  notificationSource.addEventListener('notification', () => {
+    loadNotifications()
+  })
+  notificationSource.onerror = () => {
+    notificationSource?.close()
+    notificationSource = null
+    if (notificationReconnectTimer) clearTimeout(notificationReconnectTimer)
+    notificationReconnectTimer = setTimeout(connectNotifications, 5000)
+  }
+}
+
+async function readNotification(item) {
+  if (item?.notifId && item.isRead === 0) {
+    await markNotificationRead(item.notifId)
+    await loadNotifications()
+  }
+}
 
 // 个人资料
 const profile = reactive({
@@ -245,16 +296,6 @@ const profile = reactive({
   role: '管理员',
   avatarUrl: ''
 })
-
-// 获取通知图标样式
-const getNoticeIconClass = (type) => {
-  const types = {
-    user: 'notice-user',
-    success: 'notice-success',
-    warning: 'notice-warning'
-  }
-  return types[type] || 'notice-default'
-}
 
 // 处理菜单选择
 const handleMenuSelect = (index) => {
@@ -481,12 +522,20 @@ onMounted(() => {
   loadRecentOperations()
   loadAvatar()
   loadUserProfile()
+  loadNotifications()
+  connectNotifications()
 
   window.addEventListener('admin-menu-change', (event) => {
     if (event.detail && event.detail.index) {
       activeMenu.value = event.detail.index
     }
   })
+})
+
+onBeforeUnmount(() => {
+  if (notificationReconnectTimer) clearTimeout(notificationReconnectTimer)
+  notificationSource?.close()
+  notificationSource = null
 })
 
 onUnmounted(() => {
